@@ -25,14 +25,14 @@ export const deleteActivity = async (id) => {
   return response.data;
 };
 
-// Actividades que organiza el usuario autenticado.
-export const getMyActivities = async () => {
-  const response = await api.get('/activities/mine');
+// Actividades que organiza el usuario autenticado. status: 'upcoming' | 'finished'.
+export const getMyActivities = async (params = {}) => {
+  const response = await api.get('/activities/mine', { params });
   return response.data;
 };
 
 // Participantes de una actividad (solo organizador o admin).
-export const getActivityParticipants = async (id) => {
-  const response = await api.get(`/activities/${id}/participants`);
+export const getActivityParticipants = async ({ id, ...params }) => {
+  const response = await api.get(`/activities/${id}/participants`, { params });
   return response.data;
 };

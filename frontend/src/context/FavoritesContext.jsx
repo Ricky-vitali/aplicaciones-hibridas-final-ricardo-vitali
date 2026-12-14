@@ -1,53 +1,59 @@
-import { createContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { createContext, useState, useEffect, useCallback, useRef } from 'react';
 import useAuth from '../hooks/useAuth';
-import { getFavorites, addFavorite, removeFavorite } from '../services/favoriteService';
+import { getFavoriteIds, addFavorite, removeFavorite } from '../services/favoriteService';
 
 export const FavoritesContext = createContext(null);
 
-// Estado global de favoritos: así el corazón se ve igual en tarjetas, detalle y "Mis favoritos".
+// Estado global con los ids de TODOS los favoritos: así el corazón se ve igual en tarjetas,
+// detalle y "Mis favoritos", sin depender de qué página de esa lista se esté mostrando.
 export const FavoritesProvider = ({ children }) => {
   const { user } = useAuth();
   const userId = user?._id;
-  const [favorites, setFavorites] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [favoriteIds, setFavoriteIds] = useState(() => new Set());
+  // Identifica la última carga: las respuestas de cargas anteriores (u otra sesión) se descartan.
+  const lastLoad = useRef(0);
+  const isLoading = useRef(false);
 
   const loadFavorites = useCallback(async () => {
-    setLoading(true);
-    setError('');
+    lastLoad.current += 1;
+    const load = lastLoad.current;
+    isLoading.current = true;
     try {
-      const data = await getFavorites();
-      setFavorites(data.favorites);
+      const data = await getFavoriteIds();
+      if (load === lastLoad.current) setFavoriteIds(new Set(data.favoriteIds));
     } catch {
-      setError('No se pudieron cargar tus favoritos');
+      // Sin los ids los corazones quedan en contorno; "Mis favoritos" informa sus propios errores.
     } finally {
-      setLoading(false);
+      if (load === lastLoad.current) isLoading.current = false;
     }
   }, []);
 
   useEffect(() => {
-    if (userId) {
-      loadFavorites();
-    } else {
-      setFavorites([]);
-      setError('');
-    }
+    lastLoad.current += 1;
+    isLoading.current = false;
+    setFavoriteIds(new Set());
+    if (userId) loadFavorites();
   }, [userId, loadFavorites]);
-
-  const favoriteIds = useMemo(() => new Set(favorites.map((a) => a._id)), [favorites]);
 
   const isFavorite = useCallback((activityId) => favoriteIds.has(activityId), [favoriteIds]);
 
-  // El backend responde con la lista actualizada, que reemplaza al estado local.
   const toggleFavorite = useCallback(async (activityId) => {
-    const data = favoriteIds.has(activityId)
+    const result = favoriteIds.has(activityId)
       ? await removeFavorite(activityId)
       : await addFavorite(activityId);
-    setFavorites(data.favorites);
-  }, [favoriteIds]);
+    // Solo se modifica esta actividad: dos clics seguidos en tarjetas distintas no se pisan.
+    setFavoriteIds((prev) => {
+      const next = new Set(prev);
+      if (result.isFavorite) next.add(activityId);
+      else next.delete(activityId);
+      return next;
+    });
+    // Una carga en curso pudo leer los datos de antes del cambio.
+    if (isLoading.current) loadFavorites();
+  }, [favoriteIds, loadFavorites]);
 
   return (
-    <FavoritesContext.Provider value={{ favorites, loading, error, isFavorite, toggleFavorite, reload: loadFavorites }}>
+    <FavoritesContext.Provider value={{ isFavorite, toggleFavorite, reload: loadFavorites }}>
       {children}
     </FavoritesContext.Provider>
   );

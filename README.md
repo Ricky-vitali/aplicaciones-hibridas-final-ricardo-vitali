@@ -109,11 +109,11 @@ Son datos de demostración: en un entorno público conviene cambiarlas desde "Mi
 ### Pruebas automatizadas
 
 ```bash
-cd backend && npm test     # 50 pruebas de integración de la API
+cd backend && npm test     # 58 pruebas de integración de la API
 cd frontend && npm test    # 4 pruebas de conversión de fechas / zona horaria
 ```
 
-Backend: autenticación, permisos, validaciones, cupos, favoritos, usuarios, **organizadores** (propiedad, `createdBy` no falsificable, permisos sobre actividades ajenas, participantes, no reservar lo propio, capacidad mínima, bloqueo de fecha con reservas, limpieza al eliminar) y **fechas** (mismo instante con distintas zonas horarias del servidor). Frontend: conversión UTC ↔ Buenos Aires repetida con varias zonas horarias de "navegador".
+Backend: autenticación, permisos, validaciones, cupos, favoritos, usuarios, **organizadores** (propiedad, `createdBy` no falsificable, permisos sobre actividades ajenas, participantes, no reservar lo propio, capacidad mínima, bloqueo de fecha con reservas, limpieza al eliminar), **paginación** (orden estable, totales, búsqueda y secciones) y **fechas** (mismo instante con distintas zonas horarias del servidor). Frontend: conversión UTC ↔ Buenos Aires repetida con varias zonas horarias de "navegador".
 
 Las pruebas del backend usan la base `mongodb://127.0.0.1:27017/reservapp_test` (o `MONGO_URI_TEST`), la vacían antes y después, y se niegan a correr si el nombre de la base no termina en `_test`. Nunca tocan la base de desarrollo.
 
@@ -168,7 +168,7 @@ reservas-app/
 │       │   ├── auth  activity  reservation  user  favorite
 │       ├── middlewares/         # protect (JWT), adminOnly, validate, errorHandler
 │       ├── models/              # Esquemas Mongoose: User, Activity, Reservation
-│       └── utils/httpError.js
+│       └── utils/               # httpError, pagination, search
 └── frontend/
     ├── index.html
     ├── public/favicon.svg
@@ -176,14 +176,15 @@ reservas-app/
     └── src/
         ├── App.jsx              # Rutas (públicas, privadas y admin)
         ├── context/             # AuthContext, FavoritesContext
-        ├── hooks/               # useAuth, useFavorites
+        ├── hooks/               # useAuth, useFavorites, usePaginatedList
         ├── services/            # Única capa que hace HTTP (axios)
         │   ├── api.js  authService.js  activityService.js  reservationService.js
         │   ├── userService.js  favoriteService.js
         ├── components/          # Navbar, ProtectedRoute, AdminRoute, AdminNav, ActivityCard,
         │                        # ActivityForm (crear/editar, compartido), DateTimePicker (calendario),
         │                        # DeleteActivityDialog, CapacitySummary, ReservationCard,
-        │                        # FavoriteButton, CategoryIcon (ícono por categoría), ConfirmDialog, ...
+        │                        # FavoriteButton, CategoryIcon (ícono por categoría), ConfirmDialog,
+        │                        # Pagination, AdminSearch, ...
         ├── pages/               # Vistas (ver tabla de rutas)
         ├── utils/               # format.js (fechas/precios), timezone.js (UTC ↔ Buenos Aires),
         │                        # ownership.js (¿la actividad es mía?)
@@ -197,6 +198,11 @@ reservas-app/
 Todas las respuestas son JSON. Los errores de validación devuelven `400` con
 `{ "message": "Validation error", "errors": [{ "field", "message" }] }`.
 
+**Listados paginados.** Todos aceptan `page` (desde 1, por defecto 1) y `limit` (1–100, por defecto 20) y responden la
+página pedida junto con `total`, `page` y `limit`. `total` cuenta los resultados después de aplicar permisos, búsqueda y
+filtros. El orden usa `_id` como desempate para ser estable entre páginas. El frontend pide 9 elementos en las grillas de
+tarjetas y 10 en tablas y listas.
+
 ### Autenticación — `/api/auth`
 
 | Método | Ruta | Descripción | Acceso |
@@ -209,10 +215,10 @@ Todas las respuestas son JSON. Los errores de validación devuelven `400` con
 
 | Método | Ruta | Descripción | Acceso |
 |---|---|---|---|
-| GET | `/api/activities?search=&category=&page=&limit=` | Listado con búsqueda literal, filtro y paginación (`limit` 1–100). Incluye `availableCapacity` y `reservedCount` | Público |
-| GET | `/api/activities/mine` | Actividades que organiza el usuario autenticado, con cupos | JWT |
+| GET | `/api/activities?search=&category=&sort=&page=&limit=` | Listado con búsqueda literal, filtro y paginación (`limit` 1–100). `sort`: `date` (por defecto, fecha ascendente; panel admin) o `upcoming` (catálogo: próximas primero, la más cercana antes; después finalizadas, la más reciente antes). Incluye `availableCapacity` y `reservedCount` | Público |
+| GET | `/api/activities/mine?status=&page=&limit=` | Actividades que organiza el usuario autenticado, con cupos. `status`: `upcoming` (próximas) o `finished` (finalizadas) | JWT |
 | GET | `/api/activities/:id` | Detalle con cupos disponibles y organizador (`{ _id, name }`) | Público |
-| GET | `/api/activities/:id/participants` | Reservas de la actividad (nombre, lugares, estado, fecha) y totales `{ capacity, reservedSeats, availableSeats, activeReservations, cancelledReservations }` | Organizador o admin |
+| GET | `/api/activities/:id/participants?page=&limit=` | Reservas de la actividad paginadas (nombre, lugares, estado, fecha) y totales de toda la actividad `{ capacity, reservedSeats, availableSeats, activeReservations, cancelledReservations }` | Organizador o admin |
 | POST | `/api/activities` | Publicar (fecha futura). `createdBy` = usuario autenticado | JWT |
 | PUT | `/api/activities/:id` | Editar (capacidad ≥ lugares ocupados; fecha bloqueada con reservas activas; `createdBy` se ignora) | Organizador o admin |
 | DELETE | `/api/activities/:id` | Eliminar (borra sus reservas y la quita de favoritos) | Organizador o admin |
@@ -222,8 +228,8 @@ Todas las respuestas son JSON. Los errores de validación devuelven `400` con
 | Método | Ruta | Descripción | Acceso |
 |---|---|---|---|
 | POST | `/api/reservations` | Crear `{ activityId, quantity }` (valida cupos, duplicados, fecha y que no sea una actividad propia) | JWT |
-| GET | `/api/reservations/my-reservations` | Mis reservas | JWT |
-| GET | `/api/reservations` | Todas las reservas | Admin |
+| GET | `/api/reservations/my-reservations?status=&page=&limit=` | Mis reservas. `status`: `active` o `cancelled` | JWT |
+| GET | `/api/reservations?search=&status=&page=&limit=` | Todas las reservas. Busca por usuario, email o actividad. `summary: { total, active }` cuenta todas, sin filtros | Admin |
 | GET | `/api/reservations/:id` | Ver una reserva | Dueño o admin |
 | PATCH | `/api/reservations/:id/cancel` | Cancelar (cambia el estado y libera cupos) | Dueño o admin |
 | DELETE | `/api/reservations/:id` | Eliminar el registro | Dueño o admin |
@@ -233,10 +239,11 @@ Todas las respuestas son JSON. Los errores de validación devuelven `400` con
 | Método | Ruta | Descripción | Acceso |
 |---|---|---|---|
 | PATCH | `/api/users/me` | Editar perfil propio: `name`, `email`, y `newPassword` + `currentPassword`. No admite `role` | JWT |
-| GET | `/api/users/me/favorites` | Mis favoritos (actividades completas con cupos) | JWT |
-| POST | `/api/users/me/favorites/:activityId` | Agregar favorito (sin duplicados) | JWT |
-| DELETE | `/api/users/me/favorites/:activityId` | Quitar favorito | JWT |
-| GET | `/api/users` | Listar usuarios | Admin |
+| GET | `/api/users/me/favorites?page=&limit=` | Mis favoritos (actividades completas con cupos) | JWT |
+| GET | `/api/users/me/favorites/ids` | Ids de todos mis favoritos, sin paginar: `{ favoriteIds }`. Marca los corazones en cualquier pantalla | JWT |
+| POST | `/api/users/me/favorites/:activityId` | Agregar favorito (sin duplicados). Devuelve `{ activityId, isFavorite }` | JWT |
+| DELETE | `/api/users/me/favorites/:activityId` | Quitar favorito. Devuelve `{ activityId, isFavorite }` | JWT |
+| GET | `/api/users?search=&page=&limit=` | Listar usuarios. Busca por nombre o email. `summary: { total, admins }` cuenta todos | Admin |
 | GET | `/api/users/:id` | Ver usuario | Admin |
 | PATCH | `/api/users/:id` | Editar `name`, `email`, `role` (no contraseñas) | Admin |
 | DELETE | `/api/users/:id` | Eliminar usuario (y sus reservas) | Admin |

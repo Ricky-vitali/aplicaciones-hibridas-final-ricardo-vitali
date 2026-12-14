@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ClipboardList } from 'lucide-react';
 import { getMyReservations, cancelReservation } from '../services/reservationService';
@@ -6,78 +6,78 @@ import ReservationCard from '../components/ReservationCard';
 import Loader from '../components/Loader';
 import ErrorMessage from '../components/ErrorMessage';
 import ConfirmDialog from '../components/ConfirmDialog';
+import Pagination from '../components/Pagination';
+import usePaginatedList from '../hooks/usePaginatedList';
+
+const ACTIVE = { status: 'active' };
+const CANCELLED = { status: 'cancelled' };
+
+// Un grupo (activas o canceladas) con su propio total y su propia paginación.
+const ReservationGroup = ({ title, list, muted = false, onCancel, cancellingId }) => {
+  const titleRef = useRef(null);
+  if (list.total === 0) return null;
+  return (
+    <section className="reservation-group">
+      <h2 className={`section-title${muted ? ' text-muted' : ''}`} ref={titleRef} tabIndex={-1}>{title} ({list.total})</h2>
+      {list.loading ? (
+        <Loader />
+      ) : (
+        <>
+          <div className="grid grid-gap-sm">
+            {list.data.reservations.map((r) => (
+              <ReservationCard key={r._id} reservation={r} onCancel={onCancel} cancelling={cancellingId === r._id} />
+            ))}
+          </div>
+          <Pagination list={list} label={`Paginación de reservas ${title.toLowerCase()}`} targetRef={titleRef} />
+        </>
+      )}
+    </section>
+  );
+};
 
 const MyReservations = () => {
-  const [reservations, setReservations] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const active = usePaginatedList(getMyReservations, { pageSize: 10, filters: ACTIVE });
+  const cancelled = usePaginatedList(getMyReservations, { pageSize: 10, filters: CANCELLED });
+  const [actionError, setActionError] = useState('');
   const [toCancel, setToCancel] = useState(null);
   const [cancelling, setCancelling] = useState(false);
 
-  useEffect(() => {
-    const fetchReservations = async () => {
-      try {
-        const data = await getMyReservations();
-        setReservations(data.reservations);
-      } catch {
-        setError('Error al cargar las reservas');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchReservations();
-  }, []);
+  const loadError = active.error || cancelled.error;
+  const firstLoad = [active, cancelled].some((list) => list.loading && !list.data);
+  const total = active.total + cancelled.total;
+  const cancellingId = cancelling ? toCancel?._id : null;
 
   const confirmCancel = async () => {
     setCancelling(true);
-    setError('');
+    setActionError('');
     try {
       await cancelReservation(toCancel._id);
-      setReservations((prev) =>
-        prev.map((r) => (r._id === toCancel._id ? { ...r, status: 'cancelled' } : r))
-      );
+      // La reserva pasa de un grupo al otro.
+      active.reload();
+      cancelled.reload();
       setToCancel(null);
     } catch (err) {
-      setError(err.response?.data?.message || 'Error al cancelar la reserva');
+      setActionError(err.response?.data?.message || 'Error al cancelar la reserva');
       setToCancel(null);
     } finally {
       setCancelling(false);
     }
   };
 
-  const active = reservations.filter((r) => r.status === 'active');
-  const cancelled = reservations.filter((r) => r.status === 'cancelled');
-
-  const renderGroup = (title, items, muted = false) => items.length > 0 && (
-    <section className="reservation-group">
-      <h2 className={`section-title${muted ? ' text-muted' : ''}`}>{title} ({items.length})</h2>
-      <div className="grid grid-gap-sm">
-        {items.map((r) => (
-          <ReservationCard
-            key={r._id}
-            reservation={r}
-            onCancel={setToCancel}
-            cancelling={cancelling && toCancel?._id === r._id}
-          />
-        ))}
-      </div>
-    </section>
-  );
-
   return (
     <div className="page">
       <div className="container container-narrow">
         <div className="page-header">
           <h1 className="page-title">Mis reservas</h1>
-          <p className="page-subtitle">{reservations.length} reserva{reservations.length !== 1 ? 's' : ''} en total</p>
+          <p className="page-subtitle">{total} reserva{total !== 1 ? 's' : ''} en total</p>
         </div>
 
-        <ErrorMessage message={error} />
+        <ErrorMessage message={actionError || (loadError && 'Error al cargar las reservas')} />
 
-        {loading ? (
+        {firstLoad ? (
           <Loader />
-        ) : reservations.length === 0 ? (
-          !error && (
+        ) : total === 0 ? (
+          !loadError && (
             <div className="empty-state">
               <div className="empty-state-icon" aria-hidden="true"><ClipboardList size="1em" strokeWidth={1.5} aria-hidden="true" /></div>
               <h2 className="empty-state-title">No tenés reservas aún</h2>
@@ -87,8 +87,8 @@ const MyReservations = () => {
           )
         ) : (
           <>
-            {renderGroup('Activas', active)}
-            {renderGroup('Canceladas', cancelled, true)}
+            <ReservationGroup title="Activas" list={active} onCancel={setToCancel} cancellingId={cancellingId} />
+            <ReservationGroup title="Canceladas" list={cancelled} muted onCancel={setToCancel} cancellingId={cancellingId} />
           </>
         )}
       </div>

@@ -2,6 +2,8 @@ import Activity from '../models/Activity.js';
 import Reservation from '../models/Reservation.js';
 import User from '../models/User.js';
 import { createError } from '../utils/httpError.js';
+import { paginate } from '../utils/pagination.js';
+import { contains, escapeRegex } from '../utils/search.js';
 
 // Del organizador solo se expone lo necesario: su id y su nombre.
 const ORGANIZER_FIELDS = 'name';
@@ -11,9 +13,6 @@ const EDITABLE_FIELDS = ['title', 'description', 'category', 'date', 'location',
 
 const pickEditable = (data) =>
   Object.fromEntries(EDITABLE_FIELDS.filter((key) => data[key] !== undefined).map((key) => [key, data[key]]));
-
-// La búsqueda se trata como texto literal: se escapan los caracteres especiales de regex.
-const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Lugares ocupados por reservas activas (las canceladas no cuentan).
 const getReservedSeats = async (activityId) => {
@@ -56,39 +55,69 @@ const findManageableActivity = async (id, user) => {
   return activity;
 };
 
+// Orden del catálogo público: primero las próximas (la más cercana antes) y después las
+// finalizadas (la más reciente antes). En los dos grupos eso equivale a ordenar por la
+// distancia entre la fecha y el momento actual. _id desempata las fechas iguales.
+const paginateUpcomingFirst = async (filter, { page = 1, limit = 20 }) => {
+  const now = new Date();
+  const [ordered, total] = await Promise.all([
+    Activity.aggregate([
+      { $match: filter },
+      { $project: {
+        isFinished: { $lt: ['$date', now] },
+        distance: { $abs: { $subtract: ['$date', now] } },
+      } },
+      { $sort: { isFinished: 1, distance: 1, _id: 1 } },
+      { $skip: (page - 1) * limit },
+      { $limit: limit },
+    ]),
+    Activity.countDocuments(filter),
+  ]);
+
+  const ids = ordered.map((item) => item._id);
+  const found = await Activity.find({ _id: { $in: ids } }).populate('createdBy', ORGANIZER_FIELDS);
+  // find no respeta el orden de $in: se reacomodan según la página ya ordenada.
+  const byId = new Map(found.map((activity) => [activity._id.toString(), activity]));
+  const items = ids.map((id) => byId.get(id.toString())).filter(Boolean);
+  return { items, total, page, limit };
+};
+
+// sort: 'upcoming' (catálogo público) o 'date' (por defecto: fecha ascendente, usado por el panel admin).
 export const getAllActivities = async (query = {}) => {
-  const { category, search, page = 1, limit = 20 } = query;
+  const { category, search, sort = 'date', ...pageQuery } = query;
   const filter = {};
 
   if (category) filter.category = { $regex: `^${escapeRegex(category)}$`, $options: 'i' };
   if (search) {
-    const pattern = escapeRegex(search);
     filter.$or = [
-      { title: { $regex: pattern, $options: 'i' } },
-      { description: { $regex: pattern, $options: 'i' } },
-      { location: { $regex: pattern, $options: 'i' } },
+      { title: contains(search) },
+      { description: contains(search) },
+      { location: contains(search) },
     ];
   }
 
-  const skip = (page - 1) * limit;
-  const [activities, total] = await Promise.all([
-    Activity.find(filter)
-      .populate('createdBy', ORGANIZER_FIELDS)
-      .sort({ date: 1 })
-      .skip(skip)
-      .limit(limit),
-    Activity.countDocuments(filter),
-  ]);
-
-  return { activities: await addAvailability(activities), total, page, limit };
+  const { items, ...pagination } = sort === 'upcoming'
+    ? await paginateUpcomingFirst(filter, pageQuery)
+    : await paginate(
+      Activity.find(filter).populate('createdBy', ORGANIZER_FIELDS).sort({ date: 1, _id: 1 }),
+      pageQuery
+    );
+  return { activities: await addAvailability(items), ...pagination };
 };
 
 // Actividades que organiza el usuario autenticado ("Mis actividades").
-export const getMyActivities = async (userId) => {
-  const activities = await Activity.find({ createdBy: userId })
-    .populate('createdBy', ORGANIZER_FIELDS)
-    .sort({ date: 1 });
-  return addAvailability(activities);
+// status separa las próximas (la más cercana primero) de las finalizadas (la más reciente primero).
+export const getMyActivities = async (userId, { status, ...query } = {}) => {
+  const filter = { createdBy: userId };
+  if (status === 'upcoming') filter.date = { $gte: new Date() };
+  if (status === 'finished') filter.date = { $lt: new Date() };
+  const direction = status === 'finished' ? -1 : 1;
+
+  const { items, ...pagination } = await paginate(
+    Activity.find(filter).populate('createdBy', ORGANIZER_FIELDS).sort({ date: direction, _id: direction }),
+    query
+  );
+  return { activities: await addAvailability(items), ...pagination };
 };
 
 export const getActivityById = async (id) => {
@@ -147,26 +176,38 @@ export const deleteActivity = async (id, user) => {
 };
 
 // Participantes: solo el organizador o un admin. Del participante solo se expone el nombre.
-export const getParticipants = async (id, user) => {
+// Se paginan las filas (reservas); totals siempre resume toda la actividad.
+export const getParticipants = async (id, user, query) => {
   const activity = await findManageableActivity(id, user);
 
-  const reservations = await Reservation.find({ activity: activity._id })
-    .populate('user', 'name')
-    .select('user quantity status createdAt')
-    .sort({ createdAt: -1 });
+  const [{ items, ...pagination }, byStatus] = await Promise.all([
+    paginate(
+      Reservation.find({ activity: activity._id })
+        .populate('user', 'name')
+        .select('user quantity status createdAt')
+        .sort({ createdAt: -1, _id: -1 }),
+      query
+    ),
+    Reservation.aggregate([
+      { $match: { activity: activity._id } },
+      { $group: { _id: '$status', reservations: { $sum: 1 }, seats: { $sum: '$quantity' } } },
+    ]),
+  ]);
 
-  const active = reservations.filter((r) => r.status === 'active');
-  const reservedSeats = active.reduce((sum, r) => sum + r.quantity, 0);
+  const active = byStatus.find((group) => group._id === 'active');
+  const cancelled = byStatus.find((group) => group._id === 'cancelled');
+  const reservedSeats = active?.seats || 0;
 
   return {
     activity: { _id: activity._id, title: activity.title, date: activity.date, capacity: activity.capacity },
-    participants: reservations,
+    participants: items,
+    ...pagination,
     totals: {
       capacity: activity.capacity,
       reservedSeats,
       availableSeats: activity.capacity - reservedSeats,
-      activeReservations: active.length,
-      cancelledReservations: reservations.length - active.length,
+      activeReservations: active?.reservations || 0,
+      cancelledReservations: cancelled?.reservations || 0,
     },
   };
 };

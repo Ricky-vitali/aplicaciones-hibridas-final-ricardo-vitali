@@ -11,6 +11,8 @@ import {
 import { protect } from '../middlewares/auth.middleware.js';
 import {
   listActivitiesValidation,
+  myActivitiesValidation,
+  participantsValidation,
   activityIdValidation,
   createActivityValidation,
   updateActivityValidation,
@@ -21,7 +23,7 @@ const router = express.Router();
 // Públicas
 router.get('/', listActivitiesValidation, getAll);
 // /mine va antes de /:id para que "mine" no se interprete como un id.
-router.get('/mine', protect, getMine);
+router.get('/mine', protect, myActivitiesValidation, getMine);
 router.get('/:id', activityIdValidation, getById);
 
 // Cualquier usuario autenticado publica; editar, eliminar y ver participantes
@@ -29,6 +31,6 @@ router.get('/:id', activityIdValidation, getById);
 router.post('/', protect, createActivityValidation, create);
 router.put('/:id', protect, updateActivityValidation, update);
 router.delete('/:id', protect, activityIdValidation, remove);
-router.get('/:id/participants', protect, activityIdValidation, getParticipants);
+router.get('/:id/participants', protect, participantsValidation, getParticipants);
 
 export default router;

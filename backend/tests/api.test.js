@@ -214,6 +214,30 @@ describe('Actividades', () => {
     assert.ok(ok.body.activities.every((a) => a.category === 'Aventura'));
   });
 
+  test('paginación: orden estable con fechas iguales, sin repetir ni omitir, y total según el filtro', async () => {
+    const date = inDays(20);
+    const base = {
+      description: 'Misma fecha', category: 'Bienestar', location: 'CABA',
+      capacity: 5, price: 0, date, createdBy: ids.admin,
+    };
+    // Se insertan con los _id en orden inverso: el resultado no puede depender del orden de inserción.
+    const expected = Array.from({ length: 20 }, () => new mongoose.Types.ObjectId().toString());
+    await Activity.insertMany([...expected].reverse().map((_id, i) => ({ ...base, _id, title: `Paginada ${i}` })));
+
+    const pages = [];
+    for (const page of [1, 2, 3]) {
+      const res = await api('GET', `/activities?category=Bienestar&search=paginada&page=${page}&limit=9`);
+      assert.equal(res.status, 200);
+      assert.equal(res.body.total, 20);
+      assert.equal(res.body.page, page);
+      pages.push(res.body.activities.map((a) => a._id));
+    }
+    assert.deepEqual(pages.map((p) => p.length), [9, 9, 2]);
+    assert.deepEqual(pages.flat(), expected);
+
+    await Activity.deleteMany({ _id: { $in: expected } });
+  });
+
   test('id mal formado devuelve 400 y uno inexistente 404', async () => {
     assert.equal((await api('GET', '/activities/abc')).status, 400);
     assert.equal((await api('GET', `/activities/${new mongoose.Types.ObjectId()}`)).status, 404);
@@ -292,9 +316,13 @@ describe('Favoritos', () => {
     await api('POST', `/users/me/favorites/${ids.small}`, { token: tokens.ana });
     const res = await api('POST', `/users/me/favorites/${ids.small}`, { token: tokens.ana });
     assert.equal(res.status, 200);
-    assert.equal(res.body.favorites.length, 1);
-    assert.equal(res.body.favorites[0].title, 'Taller (nivel 1)');
-    assert.equal(typeof res.body.favorites[0].availableCapacity, 'number');
+    assert.deepEqual(res.body, { activityId: ids.small, isFavorite: true });
+
+    const list = await api('GET', '/users/me/favorites', { token: tokens.ana });
+    assert.equal(list.body.favorites.length, 1);
+    assert.equal(list.body.total, 1);
+    assert.equal(list.body.favorites[0].title, 'Taller (nivel 1)');
+    assert.equal(typeof list.body.favorites[0].availableCapacity, 'number');
 
     const stored = await User.findById(ids.ana);
     assert.equal(stored.favorites.length, 1);
@@ -304,12 +332,14 @@ describe('Favoritos', () => {
     assert.equal((await api('POST', '/users/me/favorites/abc', { token: tokens.ana })).status, 400);
     assert.equal((await api('POST', `/users/me/favorites/${new mongoose.Types.ObjectId()}`, { token: tokens.ana })).status, 404);
     assert.equal((await api('GET', '/users/me/favorites')).status, 401);
+    assert.equal((await api('GET', '/users/me/favorites/ids')).status, 401);
   });
 
   test('quitar un favorito', async () => {
     const res = await api('DELETE', `/users/me/favorites/${ids.small}`, { token: tokens.ana });
     assert.equal(res.status, 200);
-    assert.equal(res.body.favorites.length, 0);
+    assert.deepEqual(res.body, { activityId: ids.small, isFavorite: false });
+    assert.deepEqual((await api('GET', '/users/me/favorites/ids', { token: tokens.ana })).body.favoriteIds, []);
   });
 
   test('al eliminar una actividad se quita de favoritos y se borran sus reservas', async () => {
@@ -671,5 +701,166 @@ describe('Usuarios', () => {
     });
     assert.equal((await api('DELETE', `/users/${other._id}`, { token: tokens.admin })).status, 200);
     assert.equal((await Activity.findById(act._id)).createdBy.toString(), ids.admin);
+  });
+});
+
+describe('Paginación de los listados', () => {
+  const createdAt = new Date('2026-01-01T12:00:00Z');
+  const token = {};
+  const user = {};
+  let upcoming;
+  let finished;
+
+  const get = async (path, who) => {
+    const res = await api('GET', path, { token: who });
+    assert.equal(res.status, 200, path);
+    return res.body;
+  };
+  // Recorre todas las páginas: verifica tamaños y total, y devuelve los ids en orden.
+  const walk = async (path, key, who, limit, sizes) => {
+    const seen = [];
+    for (const [i, size] of sizes.entries()) {
+      const body = await get(`${path}${path.includes('?') ? '&' : '?'}page=${i + 1}&limit=${limit}`, who);
+      assert.equal(body[key].length, size, `${path} página ${i + 1}`);
+      assert.equal(body.total, sizes.reduce((a, b) => a + b, 0), path);
+      seen.push(...body[key].map((item) => item._id));
+    }
+    assert.equal(new Set(seen).size, seen.length, `${path} repite registros`);
+    return seen;
+  };
+  const strings = (docs) => docs.map((d) => d._id.toString());
+
+  before(async () => {
+    for (const name of ['Dora', 'Elio']) {
+      const email = `${name.toLowerCase()}@test.com`;
+      user[name] = (await User.create({ name, email, password: 'user123' }))._id;
+      token[name] = await login(email, 'user123');
+    }
+    // Todas comparten fecha para ejercitar el desempate por _id.
+    const make = (title, date) => ({
+      title, date, description: 'x', category: 'Turismo', location: 'CABA', capacity: 50, price: 0, createdBy: user.Dora,
+    });
+    const future = inDays(40);
+    const past = inDays(-40);
+    upcoming = await Activity.insertMany(Array.from({ length: 11 }, (_, i) => make(`Próxima ${i}`, future)));
+    finished = await Activity.insertMany(Array.from({ length: 10 }, (_, i) => make(`Finalizada ${i}`, past)));
+  });
+
+  test('page y limit inválidos devuelven 400 en todos los listados', async () => {
+    const paths = ['/activities', '/activities/mine', '/reservations/my-reservations', '/reservations', '/users',
+      '/users/me/favorites', `/activities/${upcoming[0]._id}/participants`];
+    for (const path of paths) {
+      for (const bad of ['page=0', 'page=abc', 'limit=0', 'limit=101', 'page=1&page=2', 'page=99999999999999999999']) {
+        assert.equal((await api('GET', `${path}?${bad}`, { token: tokens.admin })).status, 400, `${path}?${bad}`);
+      }
+    }
+    assert.equal((await api('GET', '/activities/mine?status=otra', { token: token.Dora })).status, 400);
+    assert.equal((await api('GET', '/reservations?status=otra', { token: tokens.admin })).status, 400);
+    assert.equal((await api('GET', '/reservations/my-reservations?status=otra', { token: token.Elio })).status, 400);
+  });
+
+  test('catálogo: próximas primero y después finalizadas, antes de paginar y con filtros', async () => {
+    const make = (title, days, category = 'Ciencia') => ({
+      title, date: inDays(days), description: 'catalogo-orden', category, location: 'CABA', capacity: 5, price: 0, createdBy: user.Dora,
+    });
+    // Se insertan mezcladas: 10 futuras (días 1 a 10) y 3 pasadas.
+    const docs = await Activity.insertMany([
+      make('Pasada 30', -30), make('Futura 7', 7), make('Futura 1', 1), make('Pasada 2', -2), make('Futura 10', 10, 'Danza'),
+      make('Futura 4', 4), make('Futura 9', 9), make('Futura 3', 3, 'Danza'), make('Pasada 9', -9, 'Danza'), make('Futura 6', 6),
+      make('Futura 2', 2), make('Futura 8', 8), make('Futura 5', 5),
+    ]);
+    const path = '/activities?search=catalogo-orden&limit=9';
+    const titles = async (query) => (await get(`${path}${query}`)).activities.map((a) => a.title);
+
+    const first = await get(`${path}&sort=upcoming&page=1`);
+    assert.equal(first.total, 13);
+    assert.deepEqual(Object.keys(first.activities[0].createdBy).sort(), ['_id', 'name']);
+    assert.equal(first.activities[0].availableCapacity, 5);
+    assert.deepEqual(first.activities.map((a) => a.title), [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `Futura ${n}`));
+    assert.deepEqual(await titles('&sort=upcoming&page=2'), ['Futura 10', 'Pasada 2', 'Pasada 9', 'Pasada 30']);
+    assert.deepEqual(await titles('&sort=upcoming&category=Danza'), ['Futura 3', 'Futura 10', 'Pasada 9']);
+    // Sin sort (panel admin) se conserva el orden por fecha ascendente.
+    assert.deepEqual((await titles('')).slice(0, 4), ['Pasada 30', 'Pasada 9', 'Pasada 2', 'Futura 1']);
+    assert.equal((await api('GET', '/activities?sort=otro')).status, 400);
+    await Activity.deleteMany({ _id: { $in: docs.map((d) => d._id) } });
+
+    // Con fechas iguales desempata _id en los dos grupos (11 próximas y 10 finalizadas).
+    const tied = await walk('/activities?category=Turismo&sort=upcoming', 'activities', undefined, 9, [9, 9, 3]);
+    assert.deepEqual(tied, [...strings(upcoming), ...strings(finished)]);
+  });
+
+  test('mis actividades: próximas y finalizadas se paginan por separado', async () => {
+    assert.deepEqual(await walk('/activities/mine?status=upcoming', 'activities', token.Dora, 9, [9, 2]), strings(upcoming));
+    assert.deepEqual(await walk('/activities/mine?status=finished', 'activities', token.Dora, 9, [9, 1]),
+      strings(finished).reverse());
+    assert.equal((await get('/activities/mine', token.Elio)).total, 0);
+  });
+
+  test('mis favoritos se paginan y los ids incluyen los de todas las páginas', async () => {
+    for (const a of upcoming) await api('POST', `/users/me/favorites/${a._id}`, { token: token.Elio });
+    const seen = await walk('/users/me/favorites', 'favorites', token.Elio, 9, [9, 2]);
+    assert.deepEqual(seen, strings(upcoming));
+    const { favoriteIds } = await get('/users/me/favorites/ids', token.Elio);
+    assert.deepEqual([...favoriteIds].sort(), [...seen].sort());
+  });
+
+  test('reservas: las mías por estado, y las del admin con filtro, búsqueda y resumen global', async () => {
+    const before = (await get('/reservations', tokens.admin)).summary;
+    const make = (activity, status) => ({ user: user.Elio, activity, status, quantity: 1, createdAt });
+    const active = await Reservation.insertMany(upcoming.map((a) => make(a._id, 'active')));
+    const cancelled = await Reservation.insertMany(finished.slice(0, 3).map((a) => make(a._id, 'cancelled')));
+
+    const mine = '/reservations/my-reservations?status=';
+    assert.deepEqual(await walk(`${mine}active`, 'reservations', token.Elio, 10, [10, 1]), strings(active).reverse());
+    assert.deepEqual(await walk(`${mine}cancelled`, 'reservations', token.Elio, 10, [3]), strings(cancelled).reverse());
+    assert.equal((await get('/reservations/my-reservations', token.Dora)).total, 0);
+
+    await walk('/reservations?search=elio@test', 'reservations', tokens.admin, 10, [10, 4]);
+    await walk('/reservations?search=elio&status=cancelled', 'reservations', tokens.admin, 10, [3]);
+    const byTitle = await get(`/reservations?search=${encodeURIComponent('próxima 0')}&limit=10`, tokens.admin);
+    assert.deepEqual(byTitle.reservations.map((r) => r._id), [active[0]._id.toString()]);
+    // El resumen no depende de la página ni de los filtros.
+    assert.deepEqual(byTitle.summary, { total: before.total + 14, active: before.active + 11 });
+
+    // Al eliminar el único registro de la última página, el total indica que esa página ya no existe.
+    await api('DELETE', `/reservations/${active[0]._id}`, { token: token.Elio });
+    const gone = await get(`${mine}active&page=2&limit=10`, token.Elio);
+    assert.deepEqual([gone.reservations.length, gone.total], [0, 10]);
+  });
+
+  test('participantes: se paginan las filas y los totales resumen toda la actividad', async () => {
+    const activity = await Activity.create({
+      title: 'Con muchos', description: 'x', category: 'Turismo', date: inDays(50), location: 'CABA',
+      capacity: 50, price: 0, createdBy: user.Dora,
+    });
+    // 12 filas: 11 activas (una de 3 lugares, diez de 1) y 1 cancelada de 5, que no ocupa.
+    const rows = await Reservation.insertMany(Array.from({ length: 12 }, (_, i) => ({
+      user: new mongoose.Types.ObjectId(), activity: activity._id, createdAt,
+      quantity: i === 0 ? 3 : i === 11 ? 5 : 1, status: i === 11 ? 'cancelled' : 'active',
+    })));
+    const path = `/activities/${activity._id}/participants`;
+    assert.deepEqual(await walk(path, 'participants', token.Dora, 10, [10, 2]), strings(rows).reverse());
+    for (const page of [1, 2]) {
+      assert.deepEqual((await get(`${path}?page=${page}&limit=10`, token.Dora)).totals, {
+        capacity: 50, reservedSeats: 13, availableSeats: 37, activeReservations: 11, cancelledReservations: 1,
+      });
+    }
+    await Reservation.deleteMany({ activity: activity._id });
+  });
+
+  test('usuarios: la búsqueda encuentra a quien estaba en la segunda página', async () => {
+    await User.insertMany(Array.from({ length: 12 }, (_, i) => ({
+      name: `Masivo ${i}`, email: `masivo${i}@test.com`, password: 'sin-uso', createdAt,
+    })));
+    await walk('/users?search=masivo', 'users', tokens.admin, 10, [10, 2]);
+
+    const second = await get('/users?page=2&limit=10', tokens.admin);
+    const hidden = second.users[0];
+    const found = await get(`/users?search=${encodeURIComponent(hidden.email)}&page=1&limit=10`, tokens.admin);
+    assert.deepEqual(found.users.map((u) => u._id), [hidden._id]);
+    assert.equal(found.summary.total, await User.countDocuments());
+    assert.equal(found.summary.admins, await User.countDocuments({ role: 'admin' }));
+    // Los caracteres especiales se buscan como texto.
+    assert.equal((await get(`/users?search=${encodeURIComponent('.*')}`, tokens.admin)).total, 0);
   });
 });

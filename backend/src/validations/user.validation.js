@@ -1,6 +1,6 @@
 import { body } from 'express-validator';
 import { validate } from '../middlewares/validate.middleware.js';
-import { mongoIdParam } from './common.validation.js';
+import { mongoIdParam, paginationRules, searchRule } from './common.validation.js';
 
 const nameRule = body('name').optional().trim().notEmpty().withMessage('Name cannot be empty')
   .isLength({ min: 2 }).withMessage('Name must be at least 2 characters');
@@ -18,6 +18,9 @@ export const updateProfileValidation = [
   body('role').not().exists().withMessage('You cannot change your own role'),
   validate,
 ];
+
+// GET /api/users?search=&page=&limit=
+export const listUsersValidation = [searchRule, ...paginationRules, validate];
 
 export const userIdValidation = [mongoIdParam('id'), validate];
 

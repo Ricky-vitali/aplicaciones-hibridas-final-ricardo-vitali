@@ -1,6 +1,9 @@
 import Reservation from '../models/Reservation.js';
 import Activity from '../models/Activity.js';
+import User from '../models/User.js';
 import { createError } from '../utils/httpError.js';
+import { paginate } from '../utils/pagination.js';
+import { contains } from '../utils/search.js';
 import { isOrganizer } from './activity.service.js';
 
 const getReservedCount = async (activityId) => {
@@ -57,17 +60,44 @@ export const createReservation = async ({ activityId, quantity = 1, userId }) =>
   ]);
 };
 
-export const getMyReservations = async (userId) => {
-  return Reservation.find({ user: userId })
-    .populate('activity', 'title date location category price imageUrl')
-    .sort({ createdAt: -1 });
+export const getMyReservations = async (userId, { status, ...query } = {}) => {
+  const filter = { user: userId };
+  if (status) filter.status = status;
+
+  const { items, ...pagination } = await paginate(
+    Reservation.find(filter)
+      .populate('activity', 'title date location category price imageUrl')
+      .sort({ createdAt: -1, _id: -1 }),
+    query
+  );
+  return { reservations: items, ...pagination };
 };
 
-export const getAllReservations = async () => {
-  return Reservation.find()
-    .populate('user', 'name email')
-    .populate('activity', 'title date location category')
-    .sort({ createdAt: -1 });
+// La búsqueda es por nombre o email del usuario, o por título de la actividad.
+// total cuenta los resultados filtrados; summary, todas las reservas.
+export const getAllReservations = async ({ search, status, ...query } = {}) => {
+  const filter = {};
+  if (status) filter.status = status;
+  if (search) {
+    const [userIds, activityIds] = await Promise.all([
+      User.find({ $or: [{ name: contains(search) }, { email: contains(search) }] }).distinct('_id'),
+      Activity.find({ title: contains(search) }).distinct('_id'),
+    ]);
+    filter.$or = [{ user: { $in: userIds } }, { activity: { $in: activityIds } }];
+  }
+
+  const [{ items, ...pagination }, total, active] = await Promise.all([
+    paginate(
+      Reservation.find(filter)
+        .populate('user', 'name email')
+        .populate('activity', 'title date location category')
+        .sort({ createdAt: -1, _id: -1 }),
+      query
+    ),
+    Reservation.countDocuments(),
+    Reservation.countDocuments({ status: 'active' }),
+  ]);
+  return { reservations: items, ...pagination, summary: { total, active } };
 };
 
 export const getReservationById = async (id, userId, userRole) => {
