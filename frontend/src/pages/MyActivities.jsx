@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Calendar, CalendarDays, MapPin } from 'lucide-react';
 import { getMyActivities, deleteActivity } from '../services/activityService';
@@ -6,7 +6,9 @@ import Loader from '../components/Loader';
 import ErrorMessage from '../components/ErrorMessage';
 import CapacitySummary from '../components/CapacitySummary';
 import DeleteActivityDialog from '../components/DeleteActivityDialog';
+import Pagination from '../components/Pagination';
 import useFavorites from '../hooks/useFavorites';
+import usePaginatedList from '../hooks/usePaginatedList';
 import { formatDateTime, formatPrice, isPastDate } from '../utils/format';
 
 // Tarjeta de una actividad propia con sus cupos y acciones de gestión.
@@ -53,40 +55,59 @@ const MyActivityItem = ({ activity, onDelete }) => {
   );
 };
 
+// Una sección (próximas o finalizadas) con su propio total y su propia paginación.
+const ActivitySection = ({ id, title, list, emptyText, onDelete }) => {
+  const titleRef = useRef(null);
+  return (
+    <section className="section-block" aria-labelledby={id}>
+      <h2 id={id} className="section-title" ref={titleRef} tabIndex={-1}>{title} ({list.total})</h2>
+      {list.loading ? (
+        <Loader />
+      ) : list.total === 0 ? (
+        <p className="text-muted">{emptyText}</p>
+      ) : (
+        <>
+          <div className="my-activity-list">
+            {list.data.activities.map((a) => <MyActivityItem key={a._id} activity={a} onDelete={onDelete} />)}
+          </div>
+          <Pagination list={list} label={`Paginación de ${title.toLowerCase()}`} targetRef={titleRef} />
+        </>
+      )}
+    </section>
+  );
+};
+
+const UPCOMING = { status: 'upcoming' };
+const FINISHED = { status: 'finished' };
+
 const MyActivities = () => {
   const location = useLocation();
   const { reload: reloadFavorites } = useFavorites();
-  const [activities, setActivities] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const upcoming = usePaginatedList(getMyActivities, { pageSize: 9, filters: UPCOMING });
+  const finished = usePaginatedList(getMyActivities, { pageSize: 9, filters: FINISHED });
+  const [actionError, setActionError] = useState('');
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const flash = location.state?.message;
 
-  useEffect(() => {
-    getMyActivities()
-      .then((data) => setActivities(data.activities))
-      .catch(() => setError('No se pudieron cargar tus actividades.'))
-      .finally(() => setLoading(false));
-  }, []);
+  const loadError = upcoming.error || finished.error;
+  const firstLoad = [upcoming, finished].some((list) => list.loading && !list.data);
 
   const confirmDelete = async () => {
     setDeleting(true);
-    setError('');
+    setActionError('');
     try {
       await deleteActivity(toDelete._id);
-      setActivities((prev) => prev.filter((a) => a._id !== toDelete._id));
+      upcoming.reload();
+      finished.reload();
       reloadFavorites(); // por si estaba en favoritos
     } catch (err) {
-      setError(err.response?.data?.message || 'No se pudo eliminar la actividad.');
+      setActionError(err.response?.data?.message || 'No se pudo eliminar la actividad.');
     } finally {
       setDeleting(false);
       setToDelete(null);
     }
   };
-
-  const upcoming = activities.filter((a) => !isPastDate(a.date));
-  const finished = activities.filter((a) => isPastDate(a.date)).reverse();
 
   return (
     <div className="page">
@@ -100,12 +121,12 @@ const MyActivities = () => {
         </div>
 
         {flash && <div className="alert alert-success" role="status">{flash}</div>}
-        <ErrorMessage message={error} />
+        <ErrorMessage message={actionError || (loadError && 'No se pudieron cargar tus actividades.')} />
 
-        {loading ? (
+        {firstLoad ? (
           <Loader />
-        ) : activities.length === 0 ? (
-          !error && (
+        ) : upcoming.total + finished.total === 0 ? (
+          !loadError && (
             <div className="empty-state">
               <div className="empty-state-icon" aria-hidden="true"><CalendarDays size="1em" strokeWidth={1.5} aria-hidden="true" /></div>
               <h2 className="empty-state-title">Todavía no publicaste actividades</h2>
@@ -115,17 +136,12 @@ const MyActivities = () => {
           )
         ) : (
           <>
-            <section className="section-block" aria-labelledby="upcoming-title">
-              <h2 id="upcoming-title" className="section-title">Próximas ({upcoming.length})</h2>
-              {upcoming.length === 0
-                ? <p className="text-muted">No tenés actividades próximas.</p>
-                : <div className="my-activity-list">{upcoming.map((a) => <MyActivityItem key={a._id} activity={a} onDelete={setToDelete} />)}</div>}
-            </section>
-            {finished.length > 0 && (
-              <section className="section-block" aria-labelledby="finished-title">
-                <h2 id="finished-title" className="section-title">Finalizadas ({finished.length})</h2>
-                <div className="my-activity-list">{finished.map((a) => <MyActivityItem key={a._id} activity={a} onDelete={setToDelete} />)}</div>
-              </section>
+            {!upcoming.error && (
+              <ActivitySection id="upcoming-title" title="Próximas" list={upcoming}
+                emptyText="No tenés actividades próximas." onDelete={setToDelete} />
+            )}
+            {finished.total > 0 && (
+              <ActivitySection id="finished-title" title="Finalizadas" list={finished} onDelete={setToDelete} />
             )}
           </>
         )}

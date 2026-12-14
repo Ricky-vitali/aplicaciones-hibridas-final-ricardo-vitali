@@ -1,34 +1,29 @@
-import { useState, useEffect } from 'react';
+import { useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Users } from 'lucide-react';
 import { getActivityParticipants } from '../services/activityService';
 import Loader from '../components/Loader';
 import ErrorMessage from '../components/ErrorMessage';
 import CapacitySummary from '../components/CapacitySummary';
+import Pagination from '../components/Pagination';
+import usePaginatedList from '../hooks/usePaginatedList';
 import { formatDate, formatDateTime } from '../utils/format';
 
 // Vista de consulta para el organizador (o un admin): quién reservó y cuántos lugares.
 const ActivityParticipants = ({ backTo = '/my-activities' }) => {
   const { id } = useParams();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const list = usePaginatedList(getActivityParticipants, { pageSize: 10, filters: { id } });
+  const { data, loading } = list;
+  const titleRef = useRef(null);
+  const status = list.error?.response?.status;
+  const error = list.error && (status === 403
+    ? 'Solo el organizador de la actividad o un administrador pueden ver sus participantes.'
+    : status === 404 || status === 400
+      ? 'La actividad no existe o fue eliminada.'
+      : 'No se pudieron cargar los participantes.');
 
-  useEffect(() => {
-    getActivityParticipants(id)
-      .then(setData)
-      .catch((err) => {
-        const status = err.response?.status;
-        setError(status === 403
-          ? 'Solo el organizador de la actividad o un administrador pueden ver sus participantes.'
-          : status === 404 || status === 400
-            ? 'La actividad no existe o fue eliminada.'
-            : 'No se pudieron cargar los participantes.');
-      })
-      .finally(() => setLoading(false));
-  }, [id]);
-
-  if (loading) return <Loader />;
+  // Al cambiar de página solo se recarga la tabla: los totales son de toda la actividad.
+  if (loading && !data) return <Loader />;
 
   return (
     <div className="page">
@@ -39,7 +34,7 @@ const ActivityParticipants = ({ backTo = '/my-activities' }) => {
         {data && (
           <>
             <div className="page-header">
-              <h1 className="page-title">Participantes</h1>
+              <h1 className="page-title" ref={titleRef} tabIndex={-1}>Participantes</h1>
               <p className="page-subtitle">
                 <Link to={`/activities/${data.activity._id}`} className="link-strong">{data.activity.title}</Link>
                 {' · '}{formatDateTime(data.activity.date)} h
@@ -57,40 +52,45 @@ const ActivityParticipants = ({ backTo = '/my-activities' }) => {
               </div>
             </div>
 
-            {data.participants.length === 0 ? (
+            {loading ? (
+              <Loader />
+            ) : list.total === 0 ? (
               <div className="empty-state">
                 <div className="empty-state-icon" aria-hidden="true"><Users size="1em" strokeWidth={1.5} aria-hidden="true" /></div>
                 <h2 className="empty-state-title">Todavía no hay reservas</h2>
                 <p className="empty-state-text">Cuando alguien reserve, lo vas a ver acá.</p>
               </div>
             ) : (
-              <div className="table-container">
-                <table className="table">
-                  <caption className="sr-only">Reservas de {data.activity.title}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Participante</th>
-                      <th scope="col">Lugares</th>
-                      <th scope="col">Estado</th>
-                      <th scope="col">Fecha de reserva</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.participants.map((r) => (
-                      <tr key={r._id}>
-                        <td className="cell-strong">{r.user?.name || 'Usuario eliminado'}</td>
-                        <td>{r.quantity}</td>
-                        <td>
-                          <span className={`badge ${r.status === 'active' ? 'badge-success' : 'badge-danger'}`}>
-                            {r.status === 'active' ? 'Activa' : 'Cancelada'}
-                          </span>
-                        </td>
-                        <td className="nowrap">{formatDate(r.createdAt)}</td>
+              <>
+                <div className="table-container">
+                  <table className="table">
+                    <caption className="sr-only">Reservas de {data.activity.title}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Participante</th>
+                        <th scope="col">Lugares</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Fecha de reserva</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {data.participants.map((r) => (
+                        <tr key={r._id}>
+                          <td className="cell-strong">{r.user?.name || 'Usuario eliminado'}</td>
+                          <td>{r.quantity}</td>
+                          <td>
+                            <span className={`badge ${r.status === 'active' ? 'badge-success' : 'badge-danger'}`}>
+                              {r.status === 'active' ? 'Activa' : 'Cancelada'}
+                            </span>
+                          </td>
+                          <td className="nowrap">{formatDate(r.createdAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <Pagination list={list} label="Paginación de participantes" targetRef={titleRef} />
+              </>
             )}
           </>
         )}

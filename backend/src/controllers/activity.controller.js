@@ -11,8 +11,8 @@ const getAll = async (req, res, next) => {
 
 const getMine = async (req, res, next) => {
   try {
-    const activities = await activityService.getMyActivities(req.user._id);
-    res.status(200).json({ activities });
+    const result = await activityService.getMyActivities(req.user._id, req.query);
+    res.status(200).json(result);
   } catch (error) {
     next(error);
   }
@@ -29,7 +29,7 @@ const getById = async (req, res, next) => {
 
 const getParticipants = async (req, res, next) => {
   try {
-    const result = await activityService.getParticipants(req.params.id, req.user);
+    const result = await activityService.getParticipants(req.params.id, req.user, req.query);
     res.status(200).json(result);
   } catch (error) {
     next(error);

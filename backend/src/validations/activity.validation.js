@@ -1,6 +1,6 @@
 import { body, query } from 'express-validator';
 import { validate } from '../middlewares/validate.middleware.js';
-import { mongoIdParam } from './common.validation.js';
+import { mongoIdParam, paginationRules, searchRule } from './common.validation.js';
 
 const activityBodyRules = [
   body('title').trim().notEmpty().withMessage('Title is required').isLength({ min: 3 }).withMessage('Title must be at least 3 characters'),
@@ -17,16 +17,25 @@ const activityBodyRules = [
     .withMessage('Image URL must be a valid http(s) URL'),
 ];
 
-// GET /api/activities?search=&category=&page=&limit=
+// GET /api/activities?search=&category=&sort=&page=&limit=
 export const listActivitiesValidation = [
-  query('search').optional().isString().withMessage('Search must be text').trim()
-    .isLength({ max: 100 }).withMessage('Search must be at most 100 characters'),
+  searchRule,
   query('category').optional().isString().withMessage('Category must be text').trim()
     .isLength({ max: 50 }).withMessage('Category must be at most 50 characters'),
-  query('page').optional().isInt({ min: 1 }).withMessage('Page must be a positive integer').toInt(),
-  query('limit').optional().isInt({ min: 1, max: 100 }).withMessage('Limit must be between 1 and 100').toInt(),
+  query('sort').optional().isIn(['date', 'upcoming']).withMessage('Sort must be date or upcoming'),
+  ...paginationRules,
   validate,
 ];
+
+// GET /api/activities/mine?status=&page=&limit=
+export const myActivitiesValidation = [
+  query('status').optional().isIn(['upcoming', 'finished']).withMessage('Status must be upcoming or finished'),
+  ...paginationRules,
+  validate,
+];
+
+// GET /api/activities/:id/participants?page=&limit=
+export const participantsValidation = [mongoIdParam('id'), ...paginationRules, validate];
 
 export const activityIdValidation = [mongoIdParam('id'), validate];
 

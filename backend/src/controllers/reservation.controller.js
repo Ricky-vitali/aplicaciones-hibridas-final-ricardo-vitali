@@ -15,8 +15,8 @@ const create = async (req, res, next) => {
 
 const getMyReservations = async (req, res, next) => {
   try {
-    const reservations = await reservationService.getMyReservations(req.user._id);
-    res.status(200).json({ reservations });
+    const result = await reservationService.getMyReservations(req.user._id, req.query);
+    res.status(200).json(result);
   } catch (error) {
     next(error);
   }
@@ -24,8 +24,8 @@ const getMyReservations = async (req, res, next) => {
 
 const getAll = async (req, res, next) => {
   try {
-    const reservations = await reservationService.getAllReservations();
-    res.status(200).json({ reservations });
+    const result = await reservationService.getAllReservations(req.query);
+    res.status(200).json(result);
   } catch (error) {
     next(error);
   }

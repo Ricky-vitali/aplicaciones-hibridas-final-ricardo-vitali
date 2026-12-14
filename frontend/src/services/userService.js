@@ -7,8 +7,8 @@ export const updateProfile = async (data) => {
 };
 
 // Administración (solo admin)
-export const getUsers = async () => {
-  const response = await api.get('/users');
+export const getUsers = async (params = {}) => {
+  const response = await api.get('/users', { params });
   return response.data;
 };
 

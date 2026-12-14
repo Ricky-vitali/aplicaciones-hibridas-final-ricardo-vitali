@@ -5,13 +5,13 @@ export const createReservation = async (data) => {
   return response.data;
 };
 
-export const getMyReservations = async () => {
-  const response = await api.get('/reservations/my-reservations');
+export const getMyReservations = async (params = {}) => {
+  const response = await api.get('/reservations/my-reservations', { params });
   return response.data;
 };
 
-export const getAllReservations = async () => {
-  const response = await api.get('/reservations');
+export const getAllReservations = async (params = {}) => {
+  const response = await api.get('/reservations', { params });
   return response.data;
 };
 

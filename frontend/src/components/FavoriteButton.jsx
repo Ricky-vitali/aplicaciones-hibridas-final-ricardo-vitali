@@ -6,7 +6,7 @@ import useFavorites from '../hooks/useFavorites';
 
 // variant "overlay": botón redondo sobre la imagen de la tarjeta.
 // variant "inline": botón con texto, usado en el detalle.
-const FavoriteButton = ({ activityId, activityTitle, variant = 'overlay' }) => {
+const FavoriteButton = ({ activityId, activityTitle, variant = 'overlay', onChange }) => {
   const { user } = useAuth();
   const { isFavorite, toggleFavorite } = useFavorites();
   const navigate = useNavigate();
@@ -27,6 +27,7 @@ const FavoriteButton = ({ activityId, activityTitle, variant = 'overlay' }) => {
     setError('');
     try {
       await toggleFavorite(activityId);
+      onChange?.();
     } catch {
       setError('No se pudo actualizar favoritos');
     } finally {

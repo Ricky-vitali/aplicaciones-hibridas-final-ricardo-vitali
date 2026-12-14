@@ -739,6 +739,32 @@ textarea.form-input {
   grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
 }
 
+/* Paginación */
+/* Los títulos reciben la vista y el foco por código al cambiar de página; no son controles */
+.page-title[tabindex],
+.section-title[tabindex] {
+  outline: none;
+  scroll-margin-top: 6rem;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+.pagination .btn {
+  min-width: 110px;
+}
+
+.pagination-status {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
 /* Badges */
 .badge {
   display: inline-flex;
@@ -1349,6 +1375,8 @@ textarea.form-input {
   .auth-card { padding: 1.25rem; }
   .filter-field { min-width: 0; width: 100%; }
   .filters-bar .btn { width: 100%; }
+  .pagination { justify-content: space-between; gap: 0.5rem; }
+  .pagination .btn { min-width: 96px; min-height: 44px; }
   .reserve-form { width: 100%; }
   .table-actions { justify-content: flex-start; }
 }

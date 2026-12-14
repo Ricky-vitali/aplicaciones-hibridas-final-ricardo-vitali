@@ -14,7 +14,7 @@ const AvailabilityBadge = ({ activity }) => {
   return null;
 };
 
-const ActivityCard = ({ activity }) => {
+const ActivityCard = ({ activity, onFavoriteChange }) => {
   const { user } = useAuth();
   const isMine = isOwnActivity(activity, user);
 
@@ -26,7 +26,7 @@ const ActivityCard = ({ activity }) => {
         ) : (
           <div className="activity-card-img-placeholder" aria-hidden="true"><CategoryIcon category={activity.category} /></div>
         )}
-        <FavoriteButton activityId={activity._id} activityTitle={activity.title} />
+        <FavoriteButton activityId={activity._id} activityTitle={activity.title} onChange={onFavoriteChange} />
       </div>
 
       <div className="activity-card-body">

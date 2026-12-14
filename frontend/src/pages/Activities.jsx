@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { Search } from 'lucide-react';
 import { getActivities } from '../services/activityService';
 import ActivityCard from '../components/ActivityCard';
 import Loader from '../components/Loader';
 import ErrorMessage from '../components/ErrorMessage';
+import Pagination from '../components/Pagination';
+import usePaginatedList from '../hooks/usePaginatedList';
 
 const CATEGORIES = [
   'Aventura', 'Arte y Cultura', 'Gastronomía', 'Danza',
@@ -11,38 +13,21 @@ const CATEGORIES = [
 ];
 
 const Activities = () => {
-  const [activities, setActivities] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
-  const [total, setTotal] = useState(0);
+  const titleRef = useRef(null);
 
-  useEffect(() => {
-    const fetchActivities = async () => {
-      setLoading(true);
-      setError('');
-      try {
-        const params = { limit: 100 };
-        if (search.trim()) params.search = search.trim();
-        if (category) params.category = category;
-        const data = await getActivities(params);
-        setActivities(data.activities);
-        setTotal(data.total);
-      } catch (err) {
-        setError(err.response?.status === 400
-          ? 'La búsqueda no es válida (máximo 100 caracteres).'
-          : 'Error al cargar las actividades');
-        setActivities([]);
-        setTotal(0);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    const timer = setTimeout(fetchActivities, 300);
-    return () => clearTimeout(timer);
-  }, [search, category]);
+  // Los filtros vacíos quedan en undefined y no se envían.
+  const list = usePaginatedList(getActivities, {
+    pageSize: 9,
+    filters: { sort: 'upcoming', search: search.trim() || undefined, category: category || undefined },
+    debounce: 300,
+  });
+  const { loading, total } = list;
+  const activities = list.data?.activities ?? [];
+  const error = list.error && (list.error.response?.status === 400
+    ? 'La búsqueda no es válida (máximo 100 caracteres).'
+    : 'Error al cargar las actividades');
 
   const hasFilters = search.trim() || category;
 
@@ -50,7 +35,7 @@ const Activities = () => {
     <div className="page">
       <div className="container">
         <div className="page-header">
-          <h1 className="page-title">Actividades disponibles</h1>
+          <h1 className="page-title" ref={titleRef} tabIndex={-1}>Actividades disponibles</h1>
           <p className="page-subtitle" aria-live="polite">
             {!loading && !error && `${total} actividad${total !== 1 ? 'es' : ''} encontrada${total !== 1 ? 's' : ''}`}
           </p>
@@ -101,11 +86,14 @@ const Activities = () => {
             </p>
           </div>
         ) : (
-          <div className="grid grid-3">
-            {activities.map((activity) => (
-              <ActivityCard key={activity._id} activity={activity} />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-3">
+              {activities.map((activity) => (
+                <ActivityCard key={activity._id} activity={activity} />
+              ))}
+            </div>
+            <Pagination list={list} label="Paginación de actividades" targetRef={titleRef} />
+          </>
         )}
       </div>
     </div>

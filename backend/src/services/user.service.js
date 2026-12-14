@@ -2,6 +2,8 @@ import User from '../models/User.js';
 import Reservation from '../models/Reservation.js';
 import Activity from '../models/Activity.js';
 import { createError } from '../utils/httpError.js';
+import { paginate } from '../utils/pagination.js';
+import { contains } from '../utils/search.js';
 
 const findUserOr404 = async (id, select = '') => {
   const user = await User.findById(id).select(select);
@@ -22,8 +24,16 @@ const ensureAnotherAdminExists = async (userId) => {
   }
 };
 
-export const getAllUsers = async () => {
-  return User.find().select('-password -favorites').sort({ createdAt: -1 });
+// total cuenta los resultados de la búsqueda; summary, todos los usuarios.
+export const getAllUsers = async ({ search, ...query } = {}) => {
+  const filter = search ? { $or: [{ name: contains(search) }, { email: contains(search) }] } : {};
+
+  const [{ items, ...pagination }, total, admins] = await Promise.all([
+    paginate(User.find(filter).select('-password -favorites').sort({ createdAt: -1, _id: -1 }), query),
+    User.countDocuments(),
+    User.countDocuments({ role: 'admin' }),
+  ]);
+  return { users: items, ...pagination, summary: { total, admins } };
 };
 
 export const getUserById = async (id) => {
