@@ -286,3 +286,25 @@ En el detalle público, el organizador ve "Ver participantes / Editar / Eliminar
    6. Lucía intenta abrir `/my-activities/<id>/participants` o `/edit` de esa actividad → mensaje de acceso denegado (el backend responde 403).
    7. Juan → "Eliminar": el diálogo advierte cuántos lugares reservados se pierden.
 
+---
+
+## Despliegue
+
+Opción preparada: **Render** (plan gratuito) + **MongoDB Atlas** (cluster M0 gratuito).
+
+1. **Base de datos:** crear un cluster M0 en Atlas, un usuario de base de datos y permitir el acceso de red (para Render free: `0.0.0.0/0`). Copiar la connection string con el nombre de base (ej. `/reservapp`).
+2. **Carga inicial (una sola vez, sobre la base nueva y vacía):**
+   ```bash
+   cd backend
+   MONGO_URI="<uri de Atlas>" SEED_FORCE=true npm run seed
+   ```
+   No volver a ejecutarlo en producción: borra todos los datos.
+3. **Render:** *New → Blueprint* y elegir este repositorio; Render lee `render.yaml` y crea:
+   - `reservapp-api` (Node, `rootDir: backend`, health check `/api/health`, `JWT_SECRET` generado automáticamente).
+   - `reservapp-web` (sitio estático, `rootDir: frontend`, publica `dist` con **rewrite `/* → /index.html`** para que funcionen las rutas internas de la SPA).
+4. Completar en el panel las variables marcadas como manuales:
+   - API: `MONGO_URI` (Atlas) y `CLIENT_URL` = URL pública del frontend (ej. `https://reservapp-web.onrender.com`).
+   - Web: `VITE_API_URL` = URL pública de la API + `/api` (ej. `https://reservapp-api.onrender.com/api`). Después de cambiarla, volver a desplegar el sitio estático (se inyecta al compilar).
+5. **Verificar:** `GET <api>/api/health`, login con el admin, y abrir directo `<web>/activities/<id>` y `<web>/admin/users` (no debe dar 404).
+
+Si se usa otro host estático (Netlify, Vercel, etc.), hay que configurar el mismo fallback: toda ruta desconocida debe servir `index.html`. En el plan gratuito de Render la API se suspende por inactividad: la primera petición puede tardar ~1 minuto.
