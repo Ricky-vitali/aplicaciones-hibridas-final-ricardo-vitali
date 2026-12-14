@@ -13,7 +13,8 @@ export const updateProfileValidation = [
   body('newPassword').optional({ values: 'falsy' })
     .isLength({ min: 6 }).withMessage('New password must be at least 6 characters'),
   body('currentPassword').if(body('newPassword').notEmpty())
-    .notEmpty().withMessage('Current password is required to set a new password'),
+    .notEmpty().withMessage('Current password is required to set a new password').bail()
+    .isString().withMessage('Current password must be text'),
   body('role').not().exists().withMessage('You cannot change your own role'),
   validate,
 ];

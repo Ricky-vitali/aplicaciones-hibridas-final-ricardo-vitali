@@ -10,6 +10,8 @@ export const registerValidation = [
 
 export const loginValidation = [
   body('email').trim().isEmail().withMessage('Valid email is required').normalizeEmail(),
-  body('password').notEmpty().withMessage('Password is required'),
+  // Debe ser texto: bcrypt.compare lanza un error si recibe otro tipo.
+  body('password').notEmpty().withMessage('Password is required').bail()
+    .isString().withMessage('Password must be text'),
   validate,
 ];

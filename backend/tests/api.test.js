@@ -120,6 +120,28 @@ describe('Autenticación', () => {
     assert.equal(res.status, 401);
   });
 
+  test('login con contraseña que no es texto devuelve 400 y no llega a comparar el hash', async () => {
+    for (const password of [123456, true, null, { $ne: '' }, ['user123'], '', undefined]) {
+      const res = await api('POST', '/auth/login', { body: { email: 'ana@test.com', password } });
+      const sent = JSON.stringify(password);
+      assert.equal(res.status, 400, `password ${sent}`);
+      assert.equal(res.body.message, 'Validation error');
+      assert.deepEqual(res.body.errors.map((e) => e.field), ['password'], `password ${sent}`);
+    }
+  });
+
+  test('una contraseña numérica enviada como texto es válida: 401 si no coincide, 200 si coincide', async () => {
+    const wrong = await api('POST', '/auth/login', { body: { email: 'ana@test.com', password: '123456' } });
+    assert.equal(wrong.status, 401);
+    assert.equal(wrong.body.message, 'Invalid credentials');
+
+    await User.create({ name: 'Nora', email: 'nora@test.com', password: '123456' });
+    const ok = await api('POST', '/auth/login', { body: { email: 'nora@test.com', password: '123456' } });
+    assert.equal(ok.status, 200);
+    assert.ok(ok.body.token);
+    assert.equal(ok.body.user.email, 'nora@test.com');
+  });
+
   test('/auth/me exige un token válido', async () => {
     assert.equal((await api('GET', '/auth/me')).status, 401);
     assert.equal((await api('GET', '/auth/me', { token: 'token.invalido' })).status, 401);
@@ -551,6 +573,12 @@ describe('Usuarios', () => {
   test('editar perfil y cambiar contraseña (queda hasheada)', async () => {
     const noCurrent = await api('PATCH', '/users/me', { token: tokens.ana, body: { newPassword: 'nueva123' } });
     assert.equal(noCurrent.status, 400);
+
+    const notText = await api('PATCH', '/users/me', {
+      token: tokens.ana, body: { currentPassword: 123456, newPassword: 'nueva123' },
+    });
+    assert.equal(notText.status, 400);
+    assert.deepEqual(notText.body.errors.map((e) => e.field), ['currentPassword']);
 
     const wrong = await api('PATCH', '/users/me', {
       token: tokens.ana, body: { currentPassword: 'mal', newPassword: 'nueva123' },

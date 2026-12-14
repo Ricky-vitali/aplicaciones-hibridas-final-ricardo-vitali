@@ -109,7 +109,7 @@ Son datos de demostración: en un entorno público conviene cambiarlas desde "Mi
 ### Pruebas automatizadas
 
 ```bash
-cd backend && npm test     # 48 pruebas de integración de la API
+cd backend && npm test     # 50 pruebas de integración de la API
 cd frontend && npm test    # 4 pruebas de conversión de fechas / zona horaria
 ```
 
