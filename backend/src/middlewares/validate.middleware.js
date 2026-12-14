@@ -1,6 +1,7 @@
-const { validationResult } = require('express-validator');
+import { validationResult } from 'express-validator';
 
-const validate = (req, res, next) => {
+// Ejecuta el resultado de las reglas definidas en src/validations/*.validation.js
+export const validate = (req, res, next) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
     return res.status(400).json({
@@ -10,5 +11,3 @@ const validate = (req, res, next) => {
   }
   next();
 };
-
-module.exports = { validate };

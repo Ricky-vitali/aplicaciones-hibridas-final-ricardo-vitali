@@ -1,72 +1,42 @@
-const jwt = require('jsonwebtoken');
-const User = require('../models/User');
+import jwt from 'jsonwebtoken';
+import User from '../models/User.js';
+import { createError } from '../utils/httpError.js';
 
 const generateToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRES_IN,
+    expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   });
 };
 
-const registerUser = async ({ name, email, password }) => {
+const toAuthUser = (user) => ({
+  _id: user._id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  createdAt: user.createdAt,
+});
+
+export const registerUser = async ({ name, email, password }) => {
   const existing = await User.findOne({ email });
-  if (existing) {
-    const error = new Error('Email already in use');
-    error.statusCode = 409;
-    throw error;
-  }
+  if (existing) throw createError(409, 'Email already in use');
 
+  // Solo se toman name, email y password: el rol no se puede elegir al registrarse.
   const user = await User.create({ name, email, password });
-  const token = generateToken(user._id);
-
-  return {
-    token,
-    user: {
-      _id: user._id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      createdAt: user.createdAt,
-    },
-  };
+  return { token: generateToken(user._id), user: toAuthUser(user) };
 };
 
-const loginUser = async ({ email, password }) => {
+export const loginUser = async ({ email, password }) => {
   const user = await User.findOne({ email }).select('+password');
-  if (!user) {
-    const error = new Error('Invalid credentials');
-    error.statusCode = 401;
-    throw error;
-  }
+  if (!user) throw createError(401, 'Invalid credentials');
 
   const isMatch = await user.comparePassword(password);
-  if (!isMatch) {
-    const error = new Error('Invalid credentials');
-    error.statusCode = 401;
-    throw error;
-  }
+  if (!isMatch) throw createError(401, 'Invalid credentials');
 
-  const token = generateToken(user._id);
-
-  return {
-    token,
-    user: {
-      _id: user._id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      createdAt: user.createdAt,
-    },
-  };
+  return { token: generateToken(user._id), user: toAuthUser(user) };
 };
 
-const getMe = async (userId) => {
+export const getMe = async (userId) => {
   const user = await User.findById(userId).select('-password');
-  if (!user) {
-    const error = new Error('User not found');
-    error.statusCode = 404;
-    throw error;
-  }
+  if (!user) throw createError(404, 'User not found');
   return user;
 };
-
-module.exports = { registerUser, loginUser, getMe };

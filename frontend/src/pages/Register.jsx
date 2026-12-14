@@ -3,6 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
 import ErrorMessage from '../components/ErrorMessage';
 
+const FIELDS = [
+  { name: 'name', label: 'Nombre', type: 'text', placeholder: 'Tu nombre', autoComplete: 'name' },
+  { name: 'email', label: 'Email', type: 'email', placeholder: 'tu@email.com', autoComplete: 'email' },
+  { name: 'password', label: 'Contraseña', type: 'password', placeholder: 'Mínimo 6 caracteres', autoComplete: 'new-password' },
+];
+
 const Register = () => {
   const { register } = useAuth();
   const navigate = useNavigate();
@@ -40,7 +46,9 @@ const Register = () => {
       await register(form);
       navigate('/activities');
     } catch (error) {
-      setServerError(error.response?.data?.message || 'Error al registrarse');
+      setServerError(error.response?.status === 409
+        ? 'Ya existe una cuenta con ese email'
+        : error.response?.data?.message || 'Error al registrarse');
     } finally {
       setLoading(false);
     }
@@ -55,29 +63,26 @@ const Register = () => {
         <ErrorMessage message={serverError} />
 
         <form onSubmit={handleSubmit} noValidate>
-          <div className="form-group">
-            <label className="form-label">Nombre</label>
-            <input type="text" name="name" value={form.name} onChange={handleChange}
-              className={`form-input${errors.name ? ' error' : ''}`}
-              placeholder="Tu nombre" autoComplete="name" />
-            {errors.name && <span className="form-error">{errors.name}</span>}
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Email</label>
-            <input type="email" name="email" value={form.email} onChange={handleChange}
-              className={`form-input${errors.email ? ' error' : ''}`}
-              placeholder="tu@email.com" autoComplete="email" />
-            {errors.email && <span className="form-error">{errors.email}</span>}
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Contraseña</label>
-            <input type="password" name="password" value={form.password} onChange={handleChange}
-              className={`form-input${errors.password ? ' error' : ''}`}
-              placeholder="Mínimo 6 caracteres" autoComplete="new-password" />
-            {errors.password && <span className="form-error">{errors.password}</span>}
-          </div>
+          {FIELDS.map((field) => (
+            <div className="form-group" key={field.name}>
+              <label className="form-label" htmlFor={`register-${field.name}`}>{field.label}</label>
+              <input
+                id={`register-${field.name}`}
+                type={field.type}
+                name={field.name}
+                value={form[field.name]}
+                onChange={handleChange}
+                className={`form-input${errors[field.name] ? ' error' : ''}`}
+                aria-invalid={errors[field.name] ? true : undefined}
+                aria-describedby={errors[field.name] ? `register-${field.name}-error` : undefined}
+                placeholder={field.placeholder}
+                autoComplete={field.autoComplete}
+              />
+              {errors[field.name] && (
+                <span id={`register-${field.name}-error`} className="form-error">{errors[field.name]}</span>
+              )}
+            </div>
+          ))}
 
           <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={loading}>
             {loading ? 'Creando cuenta...' : 'Crear cuenta'}

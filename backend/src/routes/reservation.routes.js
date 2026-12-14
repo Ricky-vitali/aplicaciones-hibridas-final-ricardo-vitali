@@ -1,34 +1,28 @@
-const express = require('express');
-const { body } = require('express-validator');
-const {
+import express from 'express';
+import {
   create,
   getMyReservations,
   getAll,
   getById,
   cancel,
   remove,
-} = require('../controllers/reservation.controller');
-const { protect } = require('../middlewares/auth.middleware');
-const { adminOnly } = require('../middlewares/admin.middleware');
-const { validate } = require('../middlewares/validate.middleware');
+} from '../controllers/reservation.controller.js';
+import { protect } from '../middlewares/auth.middleware.js';
+import { adminOnly } from '../middlewares/admin.middleware.js';
+import {
+  createReservationValidation,
+  reservationIdValidation,
+} from '../validations/reservation.validation.js';
 
 const router = express.Router();
 
-router.post(
-  '/',
-  protect,
-  [
-    body('activityId').notEmpty().withMessage('Activity ID is required').isMongoId().withMessage('Invalid activity ID'),
-    body('quantity').optional().isInt({ min: 1 }).withMessage('Quantity must be at least 1'),
-  ],
-  validate,
-  create
-);
+router.use(protect);
 
-router.get('/my-reservations', protect, getMyReservations);
-router.get('/', protect, adminOnly, getAll);
-router.get('/:id', protect, getById);
-router.patch('/:id/cancel', protect, cancel);
-router.delete('/:id', protect, remove);
+router.post('/', createReservationValidation, create);
+router.get('/my-reservations', getMyReservations);
+router.get('/', adminOnly, getAll);
+router.get('/:id', reservationIdValidation, getById);
+router.patch('/:id/cancel', reservationIdValidation, cancel);
+router.delete('/:id', reservationIdValidation, remove);
 
-module.exports = router;
+export default router;

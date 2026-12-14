@@ -1,0 +1,38 @@
+# Blueprint de Render (plan gratuito): API Node + sitio estático React.
+# La base de datos se crea aparte en MongoDB Atlas (cluster M0 gratuito).
+# Los valores marcados con "sync: false" se cargan a mano en el panel de Render.
+services:
+  - type: web
+    name: reservapp-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: CLIENT_URL
+        sync: false
+
+  - type: web
+    name: reservapp-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    # Fallback de la SPA: cualquier ruta interna (/activities/123, /admin/users) sirve index.html
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        sync: false

@@ -1,47 +1,24 @@
-import { useState } from 'react';
-import { cancelReservation } from '../services/reservationService';
+import { Calendar, MapPin } from 'lucide-react';
+import { formatDate, formatPrice } from '../utils/format';
 
-const formatDate = (dateStr) => {
-  return new Date(dateStr).toLocaleDateString('es-AR', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
+const DATE_TIME = { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' };
 
-const ReservationCard = ({ reservation, onCancelled }) => {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+// Componente de presentación: la cancelación la resuelve la página (MyReservations).
+const ReservationCard = ({ reservation, onCancel, cancelling = false }) => {
   const activity = reservation.activity;
   const isActive = reservation.status === 'active';
 
-  const handleCancel = async () => {
-    if (!confirm('¿Cancelar esta reserva?')) return;
-    setLoading(true);
-    setError('');
-    try {
-      await cancelReservation(reservation._id);
-      onCancelled(reservation._id);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Error al cancelar');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
-    <div className="card">
+    <article className="card">
       <div className="card-body reservation-card">
         <div className="reservation-card-header">
           <div>
             <h3 className="reservation-card-title">{activity?.title || 'Actividad eliminada'}</h3>
             <div className="meta-item mt-1">
-              📅 {activity?.date ? formatDate(activity.date) : 'Sin fecha'}
+              <Calendar size={16} aria-hidden="true" /> {activity?.date ? formatDate(activity.date, DATE_TIME) : 'Sin fecha'}
             </div>
             {activity?.location && (
-              <div className="meta-item">📍 {activity.location}</div>
+              <div className="meta-item"><MapPin size={16} aria-hidden="true" /> {activity.location}</div>
             )}
           </div>
           <span className={`badge ${isActive ? 'badge-success' : 'badge-danger'}`}>
@@ -49,34 +26,30 @@ const ReservationCard = ({ reservation, onCancelled }) => {
           </span>
         </div>
 
-        <div className="flex gap-1">
+        <div className="tags-row">
           <span className="badge badge-secondary">Cantidad: {reservation.quantity}</span>
           {activity?.category && <span className="badge badge-primary">{activity.category}</span>}
           {activity?.price !== undefined && (
-            <span className="badge badge-secondary">
-              {activity.price === 0 ? 'Gratis' : `$${activity.price.toLocaleString('es-AR')}`}
-            </span>
+            <span className="badge badge-secondary">{formatPrice(activity.price)}</span>
           )}
         </div>
 
         <div className="text-sm text-muted">
-          Reservado el {new Date(reservation.createdAt).toLocaleDateString('es-AR')}
+          Reservado el {formatDate(reservation.createdAt)}
         </div>
 
-        {error && <div className="alert alert-error">{error}</div>}
-
-        {isActive && (
+        {isActive && onCancel && (
           <button
-            className="btn btn-danger btn-sm"
-            onClick={handleCancel}
-            disabled={loading}
-            style={{ alignSelf: 'flex-start' }}
+            type="button"
+            className="btn btn-outline-danger btn-sm align-start"
+            onClick={() => onCancel(reservation)}
+            disabled={cancelling}
           >
-            {loading ? 'Cancelando...' : 'Cancelar reserva'}
+            {cancelling ? 'Cancelando...' : 'Cancelar reserva'}
           </button>
         )}
       </div>
-    </div>
+    </article>
   );
 };
 

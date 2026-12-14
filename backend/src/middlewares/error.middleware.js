@@ -1,6 +1,5 @@
-const errorHandler = (err, req, res, next) => {
-  console.error(err.stack);
-
+// eslint-disable-next-line no-unused-vars
+export const errorHandler = (err, req, res, next) => {
   if (err.name === 'CastError') {
     return res.status(400).json({ message: 'Invalid ID format' });
   }
@@ -15,9 +14,11 @@ const errorHandler = (err, req, res, next) => {
     return res.status(400).json({ message: messages.join(', ') });
   }
 
-  res.status(err.statusCode || 500).json({
+  const status = err.statusCode || 500;
+  // Solo se loguean los errores inesperados; los 4xx son respuestas controladas.
+  if (status >= 500) console.error(err.stack);
+
+  res.status(status).json({
     message: err.message || 'Internal server error',
   });
 };
-
-module.exports = { errorHandler };

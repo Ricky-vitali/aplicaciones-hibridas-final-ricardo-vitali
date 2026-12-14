@@ -1,27 +1,34 @@
-const express = require('express');
-const { body } = require('express-validator');
-const { getAll, getById, create, update, remove } = require('../controllers/activity.controller');
-const { protect } = require('../middlewares/auth.middleware');
-const { adminOnly } = require('../middlewares/admin.middleware');
-const { validate } = require('../middlewares/validate.middleware');
+import express from 'express';
+import {
+  getAll,
+  getMine,
+  getById,
+  getParticipants,
+  create,
+  update,
+  remove,
+} from '../controllers/activity.controller.js';
+import { protect } from '../middlewares/auth.middleware.js';
+import {
+  listActivitiesValidation,
+  activityIdValidation,
+  createActivityValidation,
+  updateActivityValidation,
+} from '../validations/activity.validation.js';
 
 const router = express.Router();
 
-const activityValidation = [
-  body('title').trim().notEmpty().withMessage('Title is required').isLength({ min: 3 }).withMessage('Title must be at least 3 characters'),
-  body('description').trim().notEmpty().withMessage('Description is required'),
-  body('category').trim().notEmpty().withMessage('Category is required'),
-  body('date').isISO8601().withMessage('Valid date is required'),
-  body('location').trim().notEmpty().withMessage('Location is required'),
-  body('capacity').isInt({ min: 1 }).withMessage('Capacity must be a positive integer'),
-  body('price').optional().isFloat({ min: 0 }).withMessage('Price must be 0 or greater'),
-];
+// Públicas
+router.get('/', listActivitiesValidation, getAll);
+// /mine va antes de /:id para que "mine" no se interprete como un id.
+router.get('/mine', protect, getMine);
+router.get('/:id', activityIdValidation, getById);
 
-router.get('/', getAll);
-router.get('/:id', getById);
+// Cualquier usuario autenticado publica; editar, eliminar y ver participantes
+// queda limitado al organizador o a un admin (se verifica en el servicio).
+router.post('/', protect, createActivityValidation, create);
+router.put('/:id', protect, updateActivityValidation, update);
+router.delete('/:id', protect, activityIdValidation, remove);
+router.get('/:id/participants', protect, activityIdValidation, getParticipants);
 
-router.post('/', protect, adminOnly, activityValidation, validate, create);
-router.put('/:id', protect, adminOnly, activityValidation, validate, update);
-router.delete('/:id', protect, adminOnly, remove);
-
-module.exports = router;
+export default router;

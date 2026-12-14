@@ -1,14 +1,26 @@
-const express = require('express');
-const cors = require('cors');
-const authRoutes = require('./routes/auth.routes');
-const activityRoutes = require('./routes/activity.routes');
-const reservationRoutes = require('./routes/reservation.routes');
-const { errorHandler } = require('./middlewares/error.middleware');
+import express from 'express';
+import cors from 'cors';
+import authRoutes from './routes/auth.routes.js';
+import activityRoutes from './routes/activity.routes.js';
+import reservationRoutes from './routes/reservation.routes.js';
+import userRoutes from './routes/user.routes.js';
+import { errorHandler } from './middlewares/error.middleware.js';
+
+// CLIENT_URL admite uno o varios orígenes separados por coma (ej. local + deploy).
+const getAllowedOrigins = () =>
+  (process.env.CLIENT_URL || 'http://localhost:5173')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/$/, ''))
+    .filter(Boolean);
 
 const app = express();
 
 app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:5173',
+  origin: (origin, callback) => {
+    // Peticiones sin Origin (curl, Postman, health checks) se permiten.
+    if (!origin || getAllowedOrigins().includes(origin)) return callback(null, true);
+    return callback(null, false);
+  },
   credentials: true,
 }));
 
@@ -18,6 +30,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/api/auth', authRoutes);
 app.use('/api/activities', activityRoutes);
 app.use('/api/reservations', reservationRoutes);
+app.use('/api/users', userRoutes);
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({ status: 'ok', message: 'ReservApp API is running' });
@@ -29,4 +42,4 @@ app.use((req, res) => {
 
 app.use(errorHandler);
 
-module.exports = app;
+export default app;

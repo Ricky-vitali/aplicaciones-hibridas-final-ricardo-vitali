@@ -24,3 +24,15 @@ export const deleteActivity = async (id) => {
   const response = await api.delete(`/activities/${id}`);
   return response.data;
 };
+
+// Actividades que organiza el usuario autenticado.
+export const getMyActivities = async () => {
+  const response = await api.get('/activities/mine');
+  return response.data;
+};
+
+// Participantes de una actividad (solo organizador o admin).
+export const getActivityParticipants = async (id) => {
+  const response = await api.get(`/activities/${id}/participants`);
+  return response.data;
+};

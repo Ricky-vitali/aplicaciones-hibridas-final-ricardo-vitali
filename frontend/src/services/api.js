@@ -13,16 +13,19 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Evento que avisa al AuthContext que la sesión dejó de ser válida.
+export const SESSION_EXPIRED_EVENT = 'auth:session-expired';
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    // Only redirect on 401 if the request actually carried a token.
-    // Without this guard, a failed login attempt (wrong password → 401)
-    // would reload the page and erase the error message shown to the user.
+    // Token vencido o de un usuario que ya no existe: se cierra la sesión, pero NO se
+    // redirige. Las páginas públicas siguen visibles y las privadas mandan al login
+    // a través de ProtectedRoute. (Un login fallido no lleva token, así que no entra acá.)
     const requestHadToken = !!error.config?.headers?.Authorization;
     if (error.response?.status === 401 && requestHadToken) {
       localStorage.removeItem('token');
-      window.location.href = '/login';
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
     }
     return Promise.reject(error);
   }

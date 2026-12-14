@@ -1,4 +1,4 @@
-const reservationService = require('../services/reservation.service');
+import * as reservationService from '../services/reservation.service.js';
 
 const create = async (req, res, next) => {
   try {
@@ -70,4 +70,4 @@ const remove = async (req, res, next) => {
   }
 };
 
-module.exports = { create, getMyReservations, getAll, getById, cancel, remove };
+export { create, getMyReservations, getAll, getById, cancel, remove };

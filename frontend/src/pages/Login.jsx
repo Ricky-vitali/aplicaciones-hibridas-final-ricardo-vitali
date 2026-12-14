@@ -8,6 +8,7 @@ const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from?.pathname || '/activities';
+  const infoMessage = location.state?.message;
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState({});
@@ -39,7 +40,9 @@ const Login = () => {
       await login(form);
       navigate(from, { replace: true });
     } catch (error) {
-      setServerError(error.response?.data?.message || 'Error al iniciar sesión');
+      setServerError(error.response?.data?.message === 'Invalid credentials'
+        ? 'Email o contraseña incorrectos'
+        : error.response?.data?.message || 'Error al iniciar sesión');
     } finally {
       setLoading(false);
     }
@@ -51,23 +54,28 @@ const Login = () => {
         <h1 className="auth-title">Iniciar sesión</h1>
         <p className="auth-subtitle">Ingresá a tu cuenta de ReservApp</p>
 
+        {infoMessage && <div className="alert alert-info" role="status">{infoMessage}</div>}
         <ErrorMessage message={serverError} />
 
         <form onSubmit={handleSubmit} noValidate>
           <div className="form-group">
-            <label className="form-label">Email</label>
-            <input type="email" name="email" value={form.email} onChange={handleChange}
+            <label className="form-label" htmlFor="login-email">Email</label>
+            <input id="login-email" type="email" name="email" value={form.email} onChange={handleChange}
               className={`form-input${errors.email ? ' error' : ''}`}
+              aria-invalid={errors.email ? true : undefined}
+              aria-describedby={errors.email ? 'login-email-error' : undefined}
               placeholder="tu@email.com" autoComplete="email" />
-            {errors.email && <span className="form-error">{errors.email}</span>}
+            {errors.email && <span id="login-email-error" className="form-error">{errors.email}</span>}
           </div>
 
           <div className="form-group">
-            <label className="form-label">Contraseña</label>
-            <input type="password" name="password" value={form.password} onChange={handleChange}
+            <label className="form-label" htmlFor="login-password">Contraseña</label>
+            <input id="login-password" type="password" name="password" value={form.password} onChange={handleChange}
               className={`form-input${errors.password ? ' error' : ''}`}
+              aria-invalid={errors.password ? true : undefined}
+              aria-describedby={errors.password ? 'login-password-error' : undefined}
               placeholder="••••••••" autoComplete="current-password" />
-            {errors.password && <span className="form-error">{errors.password}</span>}
+            {errors.password && <span id="login-password-error" className="form-error">{errors.password}</span>}
           </div>
 
           <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={loading}>

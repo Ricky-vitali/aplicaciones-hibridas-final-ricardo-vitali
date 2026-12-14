@@ -1,5 +1,7 @@
-const Reservation = require('../models/Reservation');
-const Activity = require('../models/Activity');
+import Reservation from '../models/Reservation.js';
+import Activity from '../models/Activity.js';
+import { createError } from '../utils/httpError.js';
+import { isOrganizer } from './activity.service.js';
 
 const getReservedCount = async (activityId) => {
   const result = await Reservation.aggregate([
@@ -9,12 +11,22 @@ const getReservedCount = async (activityId) => {
   return result[0]?.total || 0;
 };
 
-const createReservation = async ({ activityId, quantity = 1, userId }) => {
+const isOwnerOrAdmin = (reservation, userId, userRole) => {
+  const ownerId = reservation.user?._id ?? reservation.user;
+  return userRole === 'admin' || ownerId?.toString() === userId.toString();
+};
+
+export const createReservation = async ({ activityId, quantity = 1, userId }) => {
   const activity = await Activity.findById(activityId);
-  if (!activity) {
-    const error = new Error('Activity not found');
-    error.statusCode = 404;
-    throw error;
+  if (!activity) throw createError(404, 'Activity not found');
+
+  // Regla de negocio: el organizador no puede reservar su propia actividad.
+  if (isOrganizer(activity, userId)) {
+    throw createError(403, 'You cannot reserve an activity you organize');
+  }
+
+  if (activity.date < new Date()) {
+    throw createError(400, 'This activity has already taken place');
   }
 
   const existingActive = await Reservation.findOne({
@@ -22,22 +34,15 @@ const createReservation = async ({ activityId, quantity = 1, userId }) => {
     activity: activityId,
     status: 'active',
   });
-
   if (existingActive) {
-    const error = new Error('You already have an active reservation for this activity');
-    error.statusCode = 409;
-    throw error;
+    throw createError(409, 'You already have an active reservation for this activity');
   }
 
+  // Regla de negocio: la cantidad pedida no puede superar los cupos libres.
   const reservedCount = await getReservedCount(activity._id);
   const available = activity.capacity - reservedCount;
-
   if (quantity > available) {
-    const error = new Error(
-      `Not enough capacity. Only ${available} spot(s) available`
-    );
-    error.statusCode = 400;
-    throw error;
+    throw createError(400, `Not enough capacity. Only ${available} spot(s) available`);
   }
 
   const reservation = await Reservation.create({
@@ -46,65 +51,48 @@ const createReservation = async ({ activityId, quantity = 1, userId }) => {
     quantity,
   });
 
-  return reservation
-    .populate([
-      { path: 'activity', select: 'title date location category price' },
-      { path: 'user', select: 'name email' },
-    ]);
+  return reservation.populate([
+    { path: 'activity', select: 'title date location category price' },
+    { path: 'user', select: 'name email' },
+  ]);
 };
 
-const getMyReservations = async (userId) => {
+export const getMyReservations = async (userId) => {
   return Reservation.find({ user: userId })
     .populate('activity', 'title date location category price imageUrl')
     .sort({ createdAt: -1 });
 };
 
-const getAllReservations = async () => {
+export const getAllReservations = async () => {
   return Reservation.find()
     .populate('user', 'name email')
     .populate('activity', 'title date location category')
     .sort({ createdAt: -1 });
 };
 
-const getReservationById = async (id, userId, userRole) => {
+export const getReservationById = async (id, userId, userRole) => {
   const reservation = await Reservation.findById(id)
     .populate('activity', 'title date location category price imageUrl')
     .populate('user', 'name email');
 
-  if (!reservation) {
-    const error = new Error('Reservation not found');
-    error.statusCode = 404;
-    throw error;
+  if (!reservation) throw createError(404, 'Reservation not found');
+  if (!isOwnerOrAdmin(reservation, userId, userRole)) {
+    throw createError(403, 'Not authorized to view this reservation');
   }
-
-  if (userRole !== 'admin' && reservation.user._id.toString() !== userId.toString()) {
-    const error = new Error('Not authorized to view this reservation');
-    error.statusCode = 403;
-    throw error;
-  }
-
   return reservation;
 };
 
-const cancelReservation = async (id, userId, userRole) => {
+// Cancelar = Update del estado. Conserva el registro y libera los cupos
+// (la disponibilidad solo cuenta reservas con status "active").
+export const cancelReservation = async (id, userId, userRole) => {
   const reservation = await Reservation.findById(id);
 
-  if (!reservation) {
-    const error = new Error('Reservation not found');
-    error.statusCode = 404;
-    throw error;
+  if (!reservation) throw createError(404, 'Reservation not found');
+  if (!isOwnerOrAdmin(reservation, userId, userRole)) {
+    throw createError(403, 'Not authorized to cancel this reservation');
   }
-
-  if (userRole !== 'admin' && reservation.user.toString() !== userId.toString()) {
-    const error = new Error('Not authorized to cancel this reservation');
-    error.statusCode = 403;
-    throw error;
-  }
-
   if (reservation.status === 'cancelled') {
-    const error = new Error('Reservation is already cancelled');
-    error.statusCode = 400;
-    throw error;
+    throw createError(400, 'Reservation is already cancelled');
   }
 
   reservation.status = 'cancelled';
@@ -116,30 +104,15 @@ const cancelReservation = async (id, userId, userRole) => {
   ]);
 };
 
-const deleteReservation = async (id, userId, userRole) => {
+// Eliminar = Delete. Borra el registro definitivamente.
+export const deleteReservation = async (id, userId, userRole) => {
   const reservation = await Reservation.findById(id);
 
-  if (!reservation) {
-    const error = new Error('Reservation not found');
-    error.statusCode = 404;
-    throw error;
-  }
-
-  if (userRole !== 'admin' && reservation.user.toString() !== userId.toString()) {
-    const error = new Error('Not authorized to delete this reservation');
-    error.statusCode = 403;
-    throw error;
+  if (!reservation) throw createError(404, 'Reservation not found');
+  if (!isOwnerOrAdmin(reservation, userId, userRole)) {
+    throw createError(403, 'Not authorized to delete this reservation');
   }
 
   await reservation.deleteOne();
   return reservation;
-};
-
-module.exports = {
-  createReservation,
-  getMyReservations,
-  getAllReservations,
-  getReservationById,
-  cancelReservation,
-  deleteReservation,
 };
