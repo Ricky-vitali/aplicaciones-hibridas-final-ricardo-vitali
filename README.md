@@ -8,6 +8,10 @@ Plataforma fullstack (MERN) de reserva de actividades: talleres, excursiones, cl
 
 Proyecto final de **Aplicaciones Híbridas**: API REST en Node/Express (ES Modules) + SPA en React, en el mismo repositorio pero como aplicaciones independientes.
 
+> **[Abrir ReservApp](https://reservapp-web.onrender.com)** · [Ver catálogo de actividades](https://reservapp-web.onrender.com/activities)
+>
+> **API pública:** [Consultar actividades](https://reservapp-api-tkk0.onrender.com/api/activities) · [Estado del servicio](https://reservapp-api-tkk0.onrender.com/api/health)
+
 ---
 
 ## Tecnologías
@@ -136,12 +140,6 @@ Los `.env` **no se versionan** (están en `.gitignore`). Cada carpeta tiene un `
 | Variable | Descripción |
 |---|---|
 | `VITE_API_URL` | URL base de la API, incluyendo `/api`. Ej.: `http://localhost:5000/api`. Se inyecta al compilar (`npm run build`). |
-
-### Entrega de los `.env` a la cátedra
-
-La consigna pide entregar los `.env` por separado:
-1. Copiar `backend/.env.example` → `backend/.env` y `frontend/.env.example` → `frontend/.env`, y completar los valores reales (local y, si corresponde, los de producción).
-2. Adjuntarlos en la entrega (por ejemplo en un `.zip` aparte), **sin** agregarlos al repositorio. Verificar con `git status` que no aparezcan.
 
 ---
 
@@ -290,9 +288,9 @@ En el detalle público, el organizador ve "Ver participantes / Editar / Eliminar
 
 ## Despliegue
 
-Opción preparada: **Render** (plan gratuito) + **MongoDB Atlas** (cluster M0 gratuito).
+ReservApp está publicada en **Render** y utiliza **MongoDB Atlas** como base de datos. El despliegue se configura en [`render.yaml`](render.yaml).
 
-1. **Base de datos:** crear un cluster M0 en Atlas, un usuario de base de datos y permitir el acceso de red (para Render free: `0.0.0.0/0`). Copiar la connection string con el nombre de base (ej. `/reservapp`).
+1. **Base de datos:** crear un cluster M0 en Atlas, un usuario de base de datos y autorizar en Atlas los rangos de IP de salida del servicio de la API (Render → Connect → Outbound). Copiar la connection string con el nombre de base (ej. `/reservapp`).
 2. **Carga inicial (una sola vez, sobre la base nueva y vacía):**
    ```bash
    cd backend
@@ -303,8 +301,8 @@ Opción preparada: **Render** (plan gratuito) + **MongoDB Atlas** (cluster M0 gr
    - `reservapp-api` (Node, `rootDir: backend`, health check `/api/health`, `JWT_SECRET` generado automáticamente).
    - `reservapp-web` (sitio estático, `rootDir: frontend`, publica `dist` con **rewrite `/* → /index.html`** para que funcionen las rutas internas de la SPA).
 4. Completar en el panel las variables marcadas como manuales:
-   - API: `MONGO_URI` (Atlas) y `CLIENT_URL` = URL pública del frontend (ej. `https://reservapp-web.onrender.com`).
-   - Web: `VITE_API_URL` = URL pública de la API + `/api` (ej. `https://reservapp-api.onrender.com/api`). Después de cambiarla, volver a desplegar el sitio estático (se inyecta al compilar).
+   - API: `MONGO_URI` (Atlas) y `CLIENT_URL` = `https://reservapp-web.onrender.com`.
+   - Web: `VITE_API_URL` = `https://reservapp-api-tkk0.onrender.com/api`. Después de cambiarla, volver a desplegar el sitio estático (se inyecta al compilar).
 5. **Verificar:** `GET <api>/api/health`, login con el admin, y abrir directo `<web>/activities/<id>` y `<web>/admin/users` (no debe dar 404).
 
 Si se usa otro host estático (Netlify, Vercel, etc.), hay que configurar el mismo fallback: toda ruta desconocida debe servir `index.html`. En el plan gratuito de Render la API se suspende por inactividad: la primera petición puede tardar ~1 minuto.
