@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Heart } from 'lucide-react';
 import useFavorites from '../hooks/useFavorites';
 import ActivityCard from '../components/ActivityCard';
 import Loader from '../components/Loader';
@@ -29,7 +30,7 @@ const MyFavorites = () => {
         ) : favorites.length === 0 ? (
           !error && (
             <div className="empty-state">
-              <div className="empty-state-icon" aria-hidden="true">🤍</div>
+              <div className="empty-state-icon" aria-hidden="true"><Heart size="1em" strokeWidth={1.5} aria-hidden="true" /></div>
               <h2 className="empty-state-title">Todavía no guardaste actividades</h2>
               <p className="empty-state-text">Tocá el corazón de una actividad para guardarla acá.</p>
               <Link to="/activities" className="btn btn-primary">Explorar actividades</Link>

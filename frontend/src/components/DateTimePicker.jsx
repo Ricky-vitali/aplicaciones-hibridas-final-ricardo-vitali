@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { Clock } from 'lucide-react';
 import { ACTIVITY_TIME_ZONE_LABEL, todayInZone } from '../utils/timezone';
 
 // Calendario + selector de horario, sin librerías.
@@ -208,7 +209,7 @@ const DateTimePicker = ({ id, date, time, onChange, minDate, error, errorId }) =
           </strong>
         </div>
         <p className="timezone-note">
-          <span aria-hidden="true">🕒</span> {ACTIVITY_TIME_ZONE_LABEL}
+          <Clock size={14} aria-hidden="true" /> {ACTIVITY_TIME_ZONE_LABEL}
         </p>
       </div>
     </div>

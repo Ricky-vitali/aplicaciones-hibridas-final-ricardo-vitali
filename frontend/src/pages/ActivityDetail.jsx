@@ -1,10 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
+import { Calendar, CircleCheck, MapPin, User, Users } from 'lucide-react';
 import { getActivityById, deleteActivity } from '../services/activityService';
 import { createReservation } from '../services/reservationService';
 import useAuth from '../hooks/useAuth';
 import Loader from '../components/Loader';
 import ErrorMessage from '../components/ErrorMessage';
+import CategoryIcon from '../components/CategoryIcon';
 import FavoriteButton from '../components/FavoriteButton';
 import DeleteActivityDialog from '../components/DeleteActivityDialog';
 import useFavorites from '../hooks/useFavorites';
@@ -162,7 +164,7 @@ const ActivityDetail = () => {
           {activity.imageUrl ? (
             <img src={activity.imageUrl} alt="" className="detail-img" />
           ) : (
-            <div className="detail-img-placeholder" aria-hidden="true">📌</div>
+            <div className="detail-img-placeholder" aria-hidden="true"><CategoryIcon category={activity.category} /></div>
           )}
 
           <div className="card-body detail-body">
@@ -182,14 +184,14 @@ const ActivityDetail = () => {
 
             <div className="detail-meta">
               <div className="meta-item">
-                <span aria-hidden="true">📅</span>
+                <Calendar size={16} aria-hidden="true" />
                 <span>{formatDateTime(activity.date)} h <span className="text-sm text-muted" title={ACTIVITY_TIME_ZONE_LABEL}>(hora de Argentina)</span></span>
               </div>
-              <div className="meta-item"><span aria-hidden="true">📍</span> {activity.location}</div>
-              <div className="meta-item"><span aria-hidden="true">👥</span> {activity.reservedCount} / {activity.capacity} reservados</div>
-              <div className="meta-item"><span aria-hidden="true">✅</span> {Math.max(activity.availableCapacity, 0)} cupos disponibles</div>
+              <div className="meta-item"><MapPin size={16} aria-hidden="true" /> {activity.location}</div>
+              <div className="meta-item"><Users size={16} aria-hidden="true" /> {activity.reservedCount} / {activity.capacity} reservados</div>
+              <div className="meta-item"><CircleCheck size={16} aria-hidden="true" /> {Math.max(activity.availableCapacity, 0)} cupos disponibles</div>
               {activity.createdBy && (
-                <div className="meta-item"><span aria-hidden="true">👤</span> Organiza: <strong>{isOwner ? 'vos' : activity.createdBy.name}</strong></div>
+                <div className="meta-item"><User size={16} aria-hidden="true" /> Organiza: <strong>{isOwner ? 'vos' : activity.createdBy.name}</strong></div>
               )}
             </div>
 

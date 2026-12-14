@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { ClipboardList } from 'lucide-react';
 import { getMyReservations, cancelReservation } from '../services/reservationService';
 import ReservationCard from '../components/ReservationCard';
 import Loader from '../components/Loader';
@@ -78,7 +79,7 @@ const MyReservations = () => {
         ) : reservations.length === 0 ? (
           !error && (
             <div className="empty-state">
-              <div className="empty-state-icon" aria-hidden="true">📋</div>
+              <div className="empty-state-icon" aria-hidden="true"><ClipboardList size="1em" strokeWidth={1.5} aria-hidden="true" /></div>
               <h2 className="empty-state-title">No tenés reservas aún</h2>
               <p className="empty-state-text">Explorá las actividades disponibles y hacé tu primera reserva.</p>
               <Link to="/activities" className="btn btn-primary">Ver actividades</Link>

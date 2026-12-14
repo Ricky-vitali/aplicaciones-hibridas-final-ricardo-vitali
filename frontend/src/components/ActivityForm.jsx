@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Lock } from 'lucide-react';
 import ErrorMessage from './ErrorMessage';
 import DateTimePicker from './DateTimePicker';
 import { formatDateTime, isPastDate } from '../utils/format';
@@ -134,7 +135,7 @@ const ActivityForm = ({ initialData = {}, onSubmit, loading, submitLabel = 'Guar
         {dateLocked ? (
           <div className="locked-field">
             <p className="locked-value">
-              <span aria-hidden="true">🔒</span> {formatDateTime(initialData.date)} h
+              <Lock size={16} aria-hidden="true" /> {formatDateTime(initialData.date)} h
             </p>
             <p className="form-hint m-0">
               {ACTIVITY_TIME_ZONE_LABEL}. La fecha y el horario no se pueden modificar porque hay {reservedSeats}{' '}

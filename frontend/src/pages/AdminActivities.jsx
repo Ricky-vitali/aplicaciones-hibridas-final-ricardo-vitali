@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { Pin } from 'lucide-react';
 import { getActivities, deleteActivity } from '../services/activityService';
 import Loader from '../components/Loader';
 import ErrorMessage from '../components/ErrorMessage';
@@ -63,7 +64,7 @@ const AdminActivities = () => {
           <Loader />
         ) : activities.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-state-icon" aria-hidden="true">📌</div>
+            <div className="empty-state-icon" aria-hidden="true"><Pin size="1em" strokeWidth={1.5} aria-hidden="true" /></div>
             <h2 className="empty-state-title">No hay actividades</h2>
             <p className="empty-state-text">Creá la primera actividad.</p>
             <Link to="/admin/activities/new" className="btn btn-primary">Crear actividad</Link>

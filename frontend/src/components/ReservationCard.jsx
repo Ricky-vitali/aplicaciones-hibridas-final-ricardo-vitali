@@ -1,3 +1,4 @@
+import { Calendar, MapPin } from 'lucide-react';
 import { formatDate, formatPrice } from '../utils/format';
 
 const DATE_TIME = { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' };
@@ -14,10 +15,10 @@ const ReservationCard = ({ reservation, onCancel, cancelling = false }) => {
           <div>
             <h3 className="reservation-card-title">{activity?.title || 'Actividad eliminada'}</h3>
             <div className="meta-item mt-1">
-              <span aria-hidden="true">📅</span> {activity?.date ? formatDate(activity.date, DATE_TIME) : 'Sin fecha'}
+              <Calendar size={16} aria-hidden="true" /> {activity?.date ? formatDate(activity.date, DATE_TIME) : 'Sin fecha'}
             </div>
             {activity?.location && (
-              <div className="meta-item"><span aria-hidden="true">📍</span> {activity.location}</div>
+              <div className="meta-item"><MapPin size={16} aria-hidden="true" /> {activity.location}</div>
             )}
           </div>
           <span className={`badge ${isActive ? 'badge-success' : 'badge-danger'}`}>

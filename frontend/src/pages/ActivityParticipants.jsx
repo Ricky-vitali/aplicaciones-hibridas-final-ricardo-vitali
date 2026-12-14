@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { Users } from 'lucide-react';
 import { getActivityParticipants } from '../services/activityService';
 import Loader from '../components/Loader';
 import ErrorMessage from '../components/ErrorMessage';
@@ -58,7 +59,7 @@ const ActivityParticipants = ({ backTo = '/my-activities' }) => {
 
             {data.participants.length === 0 ? (
               <div className="empty-state">
-                <div className="empty-state-icon" aria-hidden="true">👥</div>
+                <div className="empty-state-icon" aria-hidden="true"><Users size="1em" strokeWidth={1.5} aria-hidden="true" /></div>
                 <h2 className="empty-state-title">Todavía no hay reservas</h2>
                 <p className="empty-state-text">Cuando alguien reserve, lo vas a ver acá.</p>
               </div>

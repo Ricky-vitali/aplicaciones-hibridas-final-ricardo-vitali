@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Search } from 'lucide-react';
 import { getActivities } from '../services/activityService';
 import ActivityCard from '../components/ActivityCard';
 import Loader from '../components/Loader';
@@ -93,7 +94,7 @@ const Activities = () => {
           <Loader text="Cargando actividades..." />
         ) : !error && activities.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-state-icon" aria-hidden="true">🔍</div>
+            <div className="empty-state-icon" aria-hidden="true"><Search size="1em" strokeWidth={1.5} aria-hidden="true" /></div>
             <h2 className="empty-state-title">Sin resultados</h2>
             <p className="empty-state-text">
               {hasFilters ? 'No encontramos actividades con esos filtros.' : 'Todavía no hay actividades publicadas.'}

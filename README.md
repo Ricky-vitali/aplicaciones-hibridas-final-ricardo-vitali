@@ -19,7 +19,7 @@ Proyecto final de **Aplicaciones Híbridas**: API REST en Node/Express (ES Modul
 | Capa | Stack |
 |---|---|
 | **Backend** | Node.js ≥ 18.18 (ES Modules), Express 4, MongoDB + Mongoose 8, JWT (jsonwebtoken), bcryptjs, express-validator, cors, dotenv |
-| **Frontend** | React 18 (Vite 5), React Router DOM 6, Context API, Axios |
+| **Frontend** | React 18 (Vite 5), React Router DOM 6, Context API, Axios, lucide-react (íconos) |
 | **Pruebas** | `node:test` (incluido en Node, sin dependencias extra) contra una base MongoDB aislada |
 
 ## Funcionalidades y roles
@@ -189,7 +189,7 @@ reservas-app/
         ├── components/          # Navbar, ProtectedRoute, AdminRoute, AdminNav, ActivityCard,
         │                        # ActivityForm (crear/editar, compartido), DateTimePicker (calendario),
         │                        # DeleteActivityDialog, CapacitySummary, ReservationCard,
-        │                        # FavoriteButton, ConfirmDialog, ...
+        │                        # FavoriteButton, CategoryIcon (ícono por categoría), ConfirmDialog, ...
         ├── pages/               # Vistas (ver tabla de rutas)
         ├── utils/               # format.js (fechas/precios), timezone.js (UTC ↔ Buenos Aires),
         │                        # ownership.js (¿la actividad es mía?)

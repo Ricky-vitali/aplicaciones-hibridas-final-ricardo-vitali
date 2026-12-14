@@ -1,17 +1,10 @@
 import { Link } from 'react-router-dom';
+import { Calendar, MapPin, Users } from 'lucide-react';
+import CategoryIcon from './CategoryIcon';
 import FavoriteButton from './FavoriteButton';
 import useAuth from '../hooks/useAuth';
 import { isOwnActivity } from '../utils/ownership';
 import { formatDate, formatPrice, isPastDate } from '../utils/format';
-
-const CATEGORY_EMOJI = {
-  'Aventura': '🏔️',
-  'Arte y Cultura': '🎨',
-  'Gastronomía': '🍽️',
-  'Danza': '💃',
-  'Ciencia': '🔭',
-  'Deportes': '⚽',
-};
 
 const AvailabilityBadge = ({ activity }) => {
   if (isPastDate(activity.date)) return <span className="badge badge-secondary">Finalizada</span>;
@@ -23,7 +16,6 @@ const AvailabilityBadge = ({ activity }) => {
 
 const ActivityCard = ({ activity }) => {
   const { user } = useAuth();
-  const emoji = CATEGORY_EMOJI[activity.category] || '📌';
   const isMine = isOwnActivity(activity, user);
 
   return (
@@ -32,7 +24,7 @@ const ActivityCard = ({ activity }) => {
         {activity.imageUrl ? (
           <img src={activity.imageUrl} alt="" className="activity-card-img" loading="lazy" />
         ) : (
-          <div className="activity-card-img-placeholder" aria-hidden="true">{emoji}</div>
+          <div className="activity-card-img-placeholder" aria-hidden="true"><CategoryIcon category={activity.category} /></div>
         )}
         <FavoriteButton activityId={activity._id} activityTitle={activity.title} />
       </div>
@@ -47,11 +39,11 @@ const ActivityCard = ({ activity }) => {
         <h3 className="activity-card-title">{activity.title}</h3>
 
         <div className="activity-card-meta">
-          <span className="meta-item"><span aria-hidden="true">📅</span> {formatDate(activity.date)}</span>
-          <span className="meta-item"><span aria-hidden="true">📍</span> {activity.location}</span>
+          <span className="meta-item"><Calendar size={16} aria-hidden="true" /> {formatDate(activity.date)}</span>
+          <span className="meta-item"><MapPin size={16} aria-hidden="true" /> {activity.location}</span>
           {activity.availableCapacity !== undefined && !isPastDate(activity.date) && (
             <span className="meta-item">
-              <span aria-hidden="true">👥</span> {Math.max(activity.availableCapacity, 0)} de {activity.capacity} cupos libres
+              <Users size={16} aria-hidden="true" /> {Math.max(activity.availableCapacity, 0)} de {activity.capacity} cupos libres
             </span>
           )}
         </div>

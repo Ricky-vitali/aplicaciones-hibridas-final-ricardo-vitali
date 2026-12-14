@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom';
+import { Calendar, ClipboardList, MapIcon } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 
 const FEATURES = [
-  { icon: '🗺️', title: 'Explorá actividades', desc: 'Navegá por aventuras, gastronomía, cultura, deportes y más.' },
-  { icon: '📅', title: 'Reservá en segundos', desc: 'Encontrá el cupo disponible y reservá al instante.' },
-  { icon: '📋', title: 'Gestioná tus reservas', desc: 'Revisá y cancelá tus reservas activas cuando quieras.' },
+  { icon: MapIcon, title: 'Explorá actividades', desc: 'Navegá por aventuras, gastronomía, cultura, deportes y más.' },
+  { icon: Calendar, title: 'Reservá en segundos', desc: 'Encontrá el cupo disponible y reservá al instante.' },
+  { icon: ClipboardList, title: 'Gestioná tus reservas', desc: 'Revisá y cancelá tus reservas activas cuando quieras.' },
 ];
 
 const Home = () => {
@@ -40,7 +41,9 @@ const Home = () => {
             {FEATURES.map((f) => (
               <div key={f.title} className="card">
                 <div className="card-body" style={{ textAlign: 'center', padding: '2rem 1.5rem' }}>
-                  <div style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>{f.icon}</div>
+                  <div style={{ fontSize: '2.5rem', marginBottom: '1rem', color: 'var(--primary)' }}>
+                    <f.icon size="1em" strokeWidth={1.5} aria-hidden="true" />
+                  </div>
                   <h3 style={{ fontWeight: 600, marginBottom: '0.5rem' }}>{f.title}</h3>
                   <p className="text-muted text-sm">{f.desc}</p>
                 </div>

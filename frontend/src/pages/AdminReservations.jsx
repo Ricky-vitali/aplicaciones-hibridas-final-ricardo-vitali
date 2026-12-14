@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { ClipboardList } from 'lucide-react';
 import { getAllReservations, cancelReservation, deleteReservation } from '../services/reservationService';
 import Loader from '../components/Loader';
 import ErrorMessage from '../components/ErrorMessage';
@@ -94,7 +95,7 @@ const AdminReservations = () => {
         ) : visible.length === 0 ? (
           !error && (
             <div className="empty-state">
-              <div className="empty-state-icon" aria-hidden="true">📋</div>
+              <div className="empty-state-icon" aria-hidden="true"><ClipboardList size="1em" strokeWidth={1.5} aria-hidden="true" /></div>
               <h2 className="empty-state-title">No hay reservas{statusFilter !== 'all' ? ' con ese estado' : ''}</h2>
             </div>
           )

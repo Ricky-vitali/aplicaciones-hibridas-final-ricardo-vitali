@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { Calendar, CalendarDays, MapPin } from 'lucide-react';
 import { getMyActivities, deleteActivity } from '../services/activityService';
 import Loader from '../components/Loader';
 import ErrorMessage from '../components/ErrorMessage';
@@ -26,7 +27,7 @@ const MyActivityItem = ({ activity, onDelete }) => {
               <Link to={`/activities/${activity._id}`} className="table-link">{activity.title}</Link>
             </h3>
             <p className="text-sm text-muted m-0">
-              <span aria-hidden="true">📅</span> {formatDateTime(activity.date)} h · <span aria-hidden="true">📍</span> {activity.location} · {formatPrice(activity.price)}
+              <Calendar size={16} aria-hidden="true" /> {formatDateTime(activity.date)} h · <span className="icon-joined"><MapPin size={16} aria-hidden="true" />&nbsp;</span>{activity.location} · {formatPrice(activity.price)}
             </p>
           </div>
         </div>
@@ -106,7 +107,7 @@ const MyActivities = () => {
         ) : activities.length === 0 ? (
           !error && (
             <div className="empty-state">
-              <div className="empty-state-icon" aria-hidden="true">🗓️</div>
+              <div className="empty-state-icon" aria-hidden="true"><CalendarDays size="1em" strokeWidth={1.5} aria-hidden="true" /></div>
               <h2 className="empty-state-title">Todavía no publicaste actividades</h2>
               <p className="empty-state-text">Organizá un taller, una clase o una salida y recibí reservas.</p>
               <Link to="/my-activities/new" className="btn btn-primary">Publicar mi primera actividad</Link>

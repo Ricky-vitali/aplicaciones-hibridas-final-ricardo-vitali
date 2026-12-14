@@ -133,6 +133,17 @@ img {
   margin-left: -0.5rem;
 }
 
+/* Íconos de lucide-react: alineados con el texto y sin achicarse cuando el texto ocupa varias líneas */
+.lucide {
+  flex-shrink: 0;
+  vertical-align: -0.15em;
+}
+
+/* Evita que el ícono quede solo al final de la línea, separado de su texto */
+.icon-joined {
+  white-space: nowrap;
+}
+
 /* Navbar */
 .navbar {
   background-color: rgba(255, 255, 255, 0.92);
@@ -488,8 +499,17 @@ textarea.form-input {
   color: var(--danger);
 }
 
+/* Ícono triangle-alert de Lucide, usado como máscara para que tome el color del texto */
 .form-error::before {
-  content: '⚠ ';
+  content: '';
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.3em;
+  vertical-align: -0.12em;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 .form-hint {
@@ -577,6 +597,7 @@ textarea.form-input {
   width: 100%;
   height: 200px;
   background: var(--gradient);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -941,6 +962,7 @@ textarea.form-input {
 .detail-img-placeholder {
   height: 220px;
   background: var(--gradient);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
